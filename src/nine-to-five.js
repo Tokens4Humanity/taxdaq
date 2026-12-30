@@ -103,9 +103,10 @@ export function difference({ total, outlook }) {
 }
 
 // The table by function misses or repeats more than 5% of the account, so its
-// shares were stretched or shrunk to the total.
-export const scaled = ({ byFunction, total }) =>
-  Math.abs(byFunction / total - 1) > 0.05;
+// shares were stretched or shrunk to the total. The total and the interest come
+// from the account itself.
+export const scaled = ({ byFunction, total }, key) =>
+  !["all", "interest"].includes(key) && Math.abs(byFunction / total - 1) > 0.05;
 
 export function reading(minute, pt = false) {
   const hour = 9 + Math.floor(minute / 60);

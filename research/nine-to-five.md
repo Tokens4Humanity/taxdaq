@@ -20,7 +20,7 @@ The exact queries are in `data/nine-to-five.json`. The year is 2024 for 43 count
 
 - The total is expenditure from the government account. China does not publish it there, so its functional total stands in.
 - Functions are scaled to that total, the method TAXDAQ already uses for its category shares.
-- Interest comes from the account and is taken out of general public services.
+- Interest comes from the account, is not scaled and is taken out of general public services.
 - Pensions are shown apart only if they reach a tenth of social protection. Below that the country books them elsewhere. Eleven countries, including the United States and China, show one combined figure. They have no place in the pensions order and are never shown as zero.
 - Whole minutes use largest remainder rounding. They always add up to the closing time and do not change with the order.
 - The day runs longest first. The list shows the minutes beside each name, so a reader can see the reason. A function the reader picks goes first on every clock, which gives all countries the same 9:00 baseline.
@@ -42,7 +42,7 @@ Nine more differ by 10 to 17 minutes: Romania, Belarus, Tajikistan, Japan, Guate
 
 Three countries fail an earlier test. Singapore’s functions add up to 25.2% of GDP against 14.9% in its account. Uzbekistan’s functions add up to 27.4% in a table whose total is 30.3%. Somalia’s interest and revenue do not fit its table. India, Mexico, Argentina and others have no complete table by function since 2022. The page says which reason applies when a visitor selects one of them.
 
-The functional table covers 89% of the account in Canada and 91% in Kenya. We scaled their functions up, say so next to the clock and give them no podium place.
+The functional table covers 89% of the account in Canada and 91% in Kenya. We scaled their functions up, all but interest, say so next to the clock and give those functions no podium place.
 
 ## Checks
 

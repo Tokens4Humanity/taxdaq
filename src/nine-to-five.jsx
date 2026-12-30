@@ -279,7 +279,7 @@ const Place = memo(function Place({ code, rows, of }) {
   const { t, pt } = useText();
   const known = ranking(rows, of).filter((row) => row.place);
   const { place } = known.find((row) => row.code === code);
-  if (place > 3 || scaled(rows[code])) return null;
+  if (place > 3 || scaled(rows[code], of)) return null;
   return (
     <small>
       {place === 1
@@ -356,8 +356,8 @@ function Doubts({ record }) {
       {scaled(record) && (
         <p className="nine-doubt">
           {t(
-            `The country’s table by function adds up to ${coverage} of this total. We scaled every function to match it.`,
-            `A tabela por função do país soma ${coverage} deste total. Ajustamos todas as funções na mesma proporção.`,
+            `The country’s table by function adds up to ${coverage} of this total. We scaled every function except interest to match it.`,
+            `A tabela por função do país soma ${coverage} deste total. Ajustamos todas as funções, menos os juros, na mesma proporção.`,
           )}
         </p>
       )}
@@ -669,7 +669,7 @@ function Wall({ code, countries, choice, choose }) {
     if (open) list.current.children[16].firstChild.focus();
   }, [open]);
   const approximate = (record) =>
-    difference(record) !== 0 || (choice !== "all" && scaled(record));
+    difference(record) !== 0 || scaled(record, choice);
   function describe({ code: k, record, minutes: stop }) {
     const about = approximate(record);
     const start = names[k].name + ", " + record.year + ". ";

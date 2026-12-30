@@ -195,6 +195,12 @@ try {
     await text(page, '.nine-clocks a[aria-label^="Canada"]'),
     /≈47 min/,
   );
+  // Interest comes from the account itself, so nothing about it was stretched.
+  await page.locator(".nine-wall .switch").getByText("Interest").click();
+  assert.match(
+    await text(page, '.nine-clocks a[aria-label^="Canada"]'),
+    /CAN\s+17 min/,
+  );
   await page.context().close();
 
   // The hand sweeps from 9:00 once. Reduced motion shows the answer at once.
