@@ -154,7 +154,7 @@ function Day({ code, record, countries, choice, choose }) {
   );
   const after = t(
     " would equal everything made by",
-    " equivaleria a tudo o que foi feito até as",
+    " equivaleria ao que seria produzido até as",
   );
   function pick(key) {
     const next = key === choice ? "all" : key;
@@ -307,9 +307,10 @@ function Funds({ record }) {
     <p className="nine-funds">
       {gap > 0 ? (
         <>
-          {taxes} {t("cover spending until", "cobrem o gasto até")} {clock(tax)}
+          {taxes} {t("cover spending until", "cobrem o gasto até as")}{" "}
+          {clock(tax)}
           {t(", ", " e ")}
-          {other} {t("until", "até")} {clock(revenue)}.{" "}
+          {other} {t("until", "até as")} {clock(revenue)}.{" "}
           {gap === 1
             ? t("The last minute is the", "O último minuto é o")
             : t(
@@ -320,9 +321,9 @@ function Funds({ record }) {
         </>
       ) : (
         <>
-          {taxes} {t("reach", "chegam até")} {clock(tax)}. {t("With", "Com")}{" "}
+          {taxes} {t("reach", "chegam até as")} {clock(tax)}. {t("With", "Com")}{" "}
           {other}
-          {t(", the money lasts until ", ", o dinheiro dura até ")}
+          {t(", the money lasts until ", ", o dinheiro dura até as ")}
           {clock(revenue)}
           {gap < 0 &&
             t(
@@ -348,7 +349,7 @@ function Doubts({ record }) {
           ≈{" "}
           {t(
             `The IMF outlook that sets TAXDAQ’s totals puts ${record.year} spending at ${percent(record.outlook)} of GDP, ${minutes(Math.abs(gap))} ${gap > 0 ? "less" : "more"}.`,
-            `A projeção do FMI que define os totais do TAXDAQ põe o gasto de ${record.year} em ${percent(record.outlook)} do PIB, ${minutes(Math.abs(gap))} a ${gap > 0 ? "menos" : "mais"}.`,
+            `O relatório do FMI que define os totais do TAXDAQ põe o gasto de ${record.year} em ${percent(record.outlook)} do PIB, ${minutes(Math.abs(gap))} a ${gap > 0 ? "menos" : "mais"}.`,
           )}
         </p>
       )}
@@ -564,7 +565,7 @@ function Missing({ code, row }) {
     outlook: () =>
       t(
         `The government account at the IMF puts ${row.year} spending at ${gdp(row.total)}. The IMF outlook that sets TAXDAQ’s totals puts it at ${gdp(row.outlook)}. We leave out countries where the two differ by more than 20 minutes of this day.`,
-        `A conta do governo no FMI põe o gasto de ${row.year} em ${gdp(row.total)}. A projeção do FMI que define os totais do TAXDAQ põe em ${gdp(row.outlook)}. Deixamos de fora os países em que os dois diferem em mais de 20 minutos deste dia.`,
+        `A conta do governo no FMI põe o gasto de ${row.year} em ${gdp(row.total)}. O relatório do FMI que define os totais do TAXDAQ põe em ${gdp(row.outlook)}. Deixamos de fora os países em que os dois diferem em mais de 20 minutos deste dia.`,
       ),
     account: () =>
       t(
@@ -685,7 +686,7 @@ function Wall({ code, countries, choice, choose }) {
         start +
         t(
           `Public spending equals the GDP made by ${about ? "about " : ""}${clock(stop)}.`,
-          `O gasto público equivale ao PIB feito até ${about ? "cerca de" : "as"} ${clock(stop)}.`,
+          `O gasto público equivale ao PIB produzido até ${about ? "cerca de" : "as"} ${clock(stop)}.`,
         )
       );
     return `${start}${areas[choice]}: ${about ? t("about ", "cerca de ") : ""}${minutes(stop)}.`;
@@ -842,7 +843,7 @@ function Explained({ countries, omitted }) {
       <p>
         {t(
           `The ${count} clocks are the countries with a complete IMF table by function for all levels of government, in 2024 or in the year marked ’23 or ’22. We leave out ${list(apart)} because that account differs by more than 20 minutes from the IMF outlook that sets TAXDAQ’s totals. ≈ marks a difference of ${doubt} to 20 minutes, or functions we scaled by more than 5% to reach the total.`,
-          `Os ${count} relógios são os países com tabela completa do FMI por função para todas as esferas de governo, em 2024 ou no ano marcado como ’23 ou ’22. Deixamos de fora ${list(apart)} porque essa conta difere em mais de 20 minutos da projeção do FMI que define os totais do TAXDAQ. ≈ marca uma diferença de ${doubt} a 20 minutos, ou funções ajustadas em mais de 5% para chegar ao total.`,
+          `Os ${count} relógios são os países com tabela completa do FMI por função para todas as esferas de governo, em 2024 ou no ano marcado como ’23 ou ’22. Deixamos de fora ${list(apart)} porque essa conta difere em mais de 20 minutos do relatório do FMI que define os totais do TAXDAQ. ≈ marca uma diferença de ${doubt} a 20 minutos, ou funções ajustadas em mais de 5% para chegar ao total.`,
         )}{" "}
         <External href={method}>
           {t("Method & sources", "Método e fontes")}
