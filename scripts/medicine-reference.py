@@ -11,6 +11,7 @@ Prints and saves figures for groups only. No buyer or supplier is named.
 import csv
 import gzip
 import io
+import itertools
 import json
 import re
 import sys
@@ -28,7 +29,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
 WORK = ROOT / "work" / "medicines"
-AGENT = "taxdaq research script (https://github.com/Tokens4Humanity/taxdaq)"
+AGENT = "public-data research script"
 API = "https://dadosabertos.compras.gov.br/"
 BPS = "https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/BPS/csv/%d_csv.zip"
 CMED_PAGE = "https://www.gov.br/anvisa/pt-br/assuntos/medicamentos/cmed/precos"
@@ -132,9 +133,20 @@ def unit_of(name, amount, measure):
     return name if name in SOLID else None
 
 
+LIQUID = r"/\s*ML|SOLUCAO|XAROPE|SUSPENSAO|INJET|GOTAS|COLIRIO"
+SKIN = r"CREME|POMADA|\bGEL\b|LOCAO|ADESIVO|TRANSDERM"
+
+
 def safe(name, unit):
-    """A vial with a strength per ml or in percent and no content could be any size."""
-    return not (unit == "FRASCO-AMPOLA" and re.search(r"/\s*ML|%", name))
+    """False when name and unit contradict each other, or when a vial could hold any amount."""
+    name = plain(name)
+    if unit == "FRASCO-AMPOLA":
+        return not re.search(r"/ML|%", strength(name) or "")
+    if unit in ("COMPRIMIDO", "CAPSULA", "DRAGEA"):
+        return bool(re.search(r"COMPRIMIDO|CAPSULA|DRAGEA", name)) or not re.search(LIQUID + "|" + SKIN, name)
+    if unit.startswith("AMPOLA"):
+        return not re.search(SKIN + r"|COMPRIMIDO|CAPSULA|XAROPE|SOLUCAO ORAL", name)
+    return True
 
 
 def compras():
@@ -145,7 +157,7 @@ def compras():
             name = " ".join(r["descricaoItem"].split())
             unit = unit_of(r["nomeUnidadeFornecimento"], float(r["capacidadeUnidadeFornecimento"] or 0), r["siglaUnidadeMedida"])
             if not unit or not safe(name, unit):
-                skipped["unit missing or unclear"] += 1
+                skipped["unit missing, unclear or in conflict with the name"] += 1
                 continue
             if r["estado"] not in REGION:
                 skipped["bought abroad"] += 1
@@ -155,7 +167,7 @@ def compras():
                 continue
             city = r["esfera"] == "M"
             rows.append({
-                "source": "C", "id": r["idCompraItem"], "purchase": str(r["idCompra"]), "thing": (int(r["codigoItemCatalogo"]), unit), "name": name,
+                "source": "C", "id": r["idCompraItem"], "purchase": str(r["idCompra"]).zfill(17), "thing": (int(r["codigoItemCatalogo"]), unit), "name": name,
                 "day": date.fromisoformat(r["dataResultado"] or r["dataCompra"]).toordinal(), "price": float(r["precoUnitario"]),
                 "amount": float(r["quantidade"]), "supplier": r["niFornecedor"], "state": r["estado"], "city": plain(r["municipio"]),
                 "buyer": "M %s %s" % (r["estado"], plain(r["municipio"])) if city else r["codigoUasg"],
@@ -176,7 +188,7 @@ def bps(years):
             name = " ".join(r["ds_item"].split())
             price, amount = float(r["vl_preco_unitario"] or 0), float(r["qt_medicamento"] or 0)
             if not unit or not safe(name, unit):
-                skipped["unit missing or unclear"] += 1
+                skipped["unit missing, unclear or in conflict with the name"] += 1
                 continue
             if price <= 0 or amount <= 0:
                 skipped["no unit price"] += 1
@@ -380,10 +392,19 @@ def strength(text):
     return "+".join(parts)
 
 
+def same_strength(name, unit):
+    """A strength as the catalog writes it, and as the CMED list may write it: 2% is 20 mg/ml, or 20 mg per gram."""
+    found = strength(name)
+    percent = re.fullmatch(r"([\d.]+)%", found or "")
+    if not percent:
+        return [found]
+    return [found, "%gMG%s" % (float(percent.group(1)) * 10, "" if unit.endswith(" G") else "/ML")]
+
+
 def special(text):
     """Slow release, chewable or dispersible: these are other products."""
     text = plain(text)
-    return bool(re.search(r"\bLIB", text)), "MAST" in text, bool(re.search(r"DISPERS|\bDISP\b|\bORODISP", text))
+    return bool(re.search(r"\bLIB|PROLONG|RETARD", text)), "MAST" in text, bool(re.search(r"DISPERS|\bDISP\b|\bORODISP", text))
 
 
 def units_in_box(text, unit):
@@ -392,7 +413,7 @@ def units_in_box(text, unit):
     kind = unit.split(" ")[0]
     if kind not in FORM or not re.search(FORM[kind], text):
         return None
-    if kind == "FRASCO" and re.search(r"\bFA\b", text):
+    if kind == "FRASCO" and " " not in unit and re.search(r"\bFA\b", text):
         return None
     if kind in ("COMPRIMIDO", "CAPSULA", "DRAGEA", "SUPOSITORIO"):
         counts = re.findall(r"X\s*(\d+)(?!\s*(?:G|ML|MG|MCG|L)\b|[\d,])", text)
@@ -407,6 +428,16 @@ def units_in_box(text, unit):
     return int(found.group(1)) if found else 1
 
 
+def products():
+    """Rows of the CMED list."""
+    header = None
+    for row in sheet(cmed_file()):
+        if header:
+            yield dict(itertools.zip_longest(header, row[:len(header)], fillvalue=""))
+        elif row[0].startswith("SUBST"):
+            header = [name.strip() for name in row]
+
+
 def ceilings(names, reported):
     """thing -> (lowest, highest) legal ceiling of one unit among the registered products, and how many products.
 
@@ -416,19 +447,14 @@ def ceilings(names, reported):
     government price (PMVG), the others the factory price (PF), as the CMED list says. The low end is the
     rate without state tax and the high end the highest state tax. Products with free prices have no ceiling.
     """
-    header, listed, registered = None, defaultdict(list), {}
-    for row in sheet(cmed_file()):
-        if header is None:
-            if row[0].startswith("SUBST"):
-                header = {name.strip(): i for i, name in enumerate(row)}
+    listed, registered = defaultdict(list), {}
+    for row in products():
+        what, text = substance(row["SUBSTÂNCIA"]), row["APRESENTAÇÃO"]
+        registered[re.sub(r"\D", "", row["REGISTRO"])] = (what, strength(text))
+        if row["REGIME DE PREÇO"] != "Regulado" or row["COMERCIALIZAÇÃO 2025"] != "Sim":
             continue
-        row += [""] * (len(header) - len(row))
-        what, text = substance(row[header["SUBSTÂNCIA"]]), row[header["APRESENTAÇÃO"]]
-        registered[re.sub(r"\D", "", row[header["REGISTRO"]])] = (what, strength(text))
-        if row[header["REGIME DE PREÇO"]] != "Regulado" or row[header["COMERCIALIZAÇÃO 2025"]] != "Sim":
-            continue
-        kind = "PMVG" if row[header["CAP"]] == "Sim" else "PF"
-        prices = [real(row[i]) for name, i in header.items() if re.fullmatch(kind + r" [\d,]+ ?%", name)]
+        kind = "PMVG" if row["CAP"] == "Sim" else "PF"
+        prices = [real(value) for name, value in row.items() if re.fullmatch(kind + r" [\d,]+ ?%", name)]
         prices = [p for p in prices if p]
         if prices:
             listed[what, strength(text), special(text)].append((min(prices), max(prices), text))
@@ -450,8 +476,8 @@ def ceilings(names, reported):
         if not mixed:
             allowed.add(substance(base(name)))
         found = []
-        for what in allowed:
-            for low, high, text in listed.get((what, strength(name), special(name)), []):
+        for what, amount in itertools.product(allowed, same_strength(name, thing[1])):
+            for low, high, text in listed.get((what, amount, special(name)), []):
                 units = units_in_box(text, thing[1])
                 if units:
                     found.append((low / units, high / units))

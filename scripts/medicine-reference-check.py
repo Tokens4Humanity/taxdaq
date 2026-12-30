@@ -8,6 +8,7 @@ Writes data/medicine-reference.json. Group figures only.
 """
 
 import gzip
+import hashlib
 import importlib.util
 import json
 import random
@@ -40,8 +41,8 @@ def replay(t, months, model, strength=50.0, only=None, shift=False):
         if only:
             known &= t.source == only
         found, _, steps = m.reference(t, np.flatnonzero(known), model, strength)
-        order = sorted(found, key=lambda k: found[k]["quartiles"][1])
-        swap = dict(zip(order, order[len(order) // 2:] + order[: len(order) // 2])) if shift else None
+        order = sorted(found, key=lambda k: found[k]["buyers"])  # the next medicine in number of buyers
+        swap = dict(zip(order, order[1:] + order[:1])) if shift else None
         met = {(t.thing[i], t.buyer[i]) for i in np.flatnonzero(known)}
         for i in np.flatnonzero((t.day >= start) & (t.day < end)):
             entry = found.get(swap.get(t.thing[i], -1) if shift else t.thing[i])
@@ -93,14 +94,15 @@ def score(t, rows, answers, draws=1000):
 
 # ---------- what the buyer expected, and whether anybody sold ----------
 
-def expected(rows, months, count=1500, seed=20261230):
+def expected(rows, months, count=1200):
     """Every item of a random set of purchases, with the buyer's estimate and the outcome."""
     folder = m.WORK / "items"
     folder.mkdir(parents=True, exist_ok=True)
     start, end = months[0].toordinal(), following(months[-1]).toordinal()
     several = Counter(r["purchase"] for r in rows if r["source"] == "C" and start <= r["day"] < end)
     pool = sorted(k for k, n in several.items() if n >= 3)
-    chosen = random.Random(seed).sample(pool, min(count, len(pool)))
+    # An order by hash is random for our purpose, and stays the same when a rule adds or drops a purchase.
+    chosen = sorted(pool, key=lambda k: hashlib.sha256(k.encode()).hexdigest())[:count]
     keep = ["idCompraItem", "codItemCatalogo", "unidadeMedida", "orcamentoSigiloso", "situacaoCompraItemNome", "quantidade", "valorUnitarioEstimado",
             "valorUnitarioResultado", "descricaoResumida", "dataInclusaoPncp", "tipoBeneficioNome", "numeroControlePNCPCompra"]
 
@@ -118,7 +120,7 @@ def expected(rows, months, count=1500, seed=20261230):
 
 # ---------- by hand ----------
 
-def hand(t, count=200, seed=20261230):
+def hand(t, count=200, seed=20261231):
     """Rows of the published reference to read by hand, with what the buyer typed."""
     rows = np.flatnonzero(t.day > t.day.max() - m.YEAR)
     found, _, steps = m.reference(t, rows, m.FULL)
@@ -128,6 +130,27 @@ def hand(t, count=200, seed=20261230):
         q = np.exp(m.read(found[t.thing[i]], steps, t.logq[i], t.region[i]))
         yield {"n": n, "source": r["source"], "id": r["id"], "code": r["thing"][0], "unit": r["thing"][1], "name": r["name"], "text": " ".join((r["text"] or "").split()),
                "brand": " ".join((r["brand"] or "").split()), "registration": r.get("code", ""), "price": r["price"], "amount": r["amount"], "ratio": round(r["price"] / q[1], 2)}
+
+
+def registrations(rows):
+    """BPS buyers type the Anvisa registration. Does that product match the medicine and unit in the same row?"""
+    listed = {m.re.sub(r"\D", "", r["REGISTRO"]): (m.plain(r["SUBSTÂNCIA"]), r["APRESENTAÇÃO"]) for r in m.products()}
+    words = lambda text: {w[:6] for w in m.re.findall(r"[A-Z]{5,}", m.plain(text))}
+    count = Counter()
+    for r in rows:
+        code = m.re.sub(r"\D", "", r.get("code") or "")
+        product = listed.get(code)
+        if r["source"] != "B" or len(code) != 13 or not product:
+            continue
+        kind = "tablets and capsules" if r["thing"][1] in ("COMPRIMIDO", "CAPSULA", "DRAGEA") else "other forms"
+        ours, theirs = m.same_strength(r["name"], r["thing"][1]), m.strength(product[1])
+        count[kind, "with a listed registration"] += 1
+        count[kind, "substance differs"] += not words(r["name"]) & words(product[0])
+        count[kind, "form or content differs"] += m.units_in_box(product[1], r["thing"][1]) is None
+        if ours[0] and theirs:
+            count[kind, "strength compared"] += 1
+            count[kind, "strength differs"] += theirs not in ours
+    return {k: {b: n for (a, b), n in count.items() if a == k} for k in ("tablets and capsules", "other forms")}
 
 
 # ---------- the tests ----------
@@ -292,25 +315,33 @@ def main():
         for row in hand(t):
             print(json.dumps(row, ensure_ascii=False))
         return
-    result = {"about": "Tests of the medicine price reference. See research/medicine-reference.md.", "checked": str(date.today()), "rows": read}
-    result["choice on January to June 2026"] = {}
-    for name, model in (("plain", m.PLAIN), ("quantity", m.BY_QUANTITY), ("quantity and region", m.FULL)):
-        result["choice on January to June 2026"][name] = score(t, *replay(t, CHOOSE, model)[:2], draws=20)["loss"]
-    result["spread"] = spread(t)
+    result = {"about": "Tests of the medicine price reference. See research/medicine-reference.md.", "checked": str(date.today())}
+
+    def keep(name, value):
+        result[name] = value
+        print(name, json.dumps(value, ensure_ascii=False), flush=True)
+
+    keep("rows", read)
+    keep("registrations", registrations(rows))
+    keep("spread", spread(t))
+    keep("choice on January to June 2026, loss", {
+        name: score(t, *replay(t, CHOOSE, model)[:2], draws=20)["loss"] for name, model in (("plain", m.PLAIN), ("quantity", m.BY_QUANTITY), ("quantity and region", m.FULL))})
     chosen, answers, met = replay(t, TEST, m.FULL)
     tests = {"reference": score(t, chosen, answers), "buyers new to the medicine": score(t, chosen[~met], answers[~met])}
-    simple, plain, _ = replay(t, TEST, m.PLAIN)
-    tests["plain median"] = score(t, simple, plain)
+    many = np.array([n >= 10 for n in np.bincount(t.thing[chosen], minlength=len(t.things))])[t.thing[chosen]]
+    tests["medicines bought ten times or more"] = score(t, chosen[many], answers[many])
+    level = np.array([t.rows[i]["level"] for i in chosen])
+    tests["cities only"] = score(t, chosen[level == "M"], answers[level == "M"])
+    tests["plain median"] = score(t, *replay(t, TEST, m.PLAIN)[:2])
     tests["another medicine (placebo)"] = score(t, *replay(t, TEST, m.FULL, shift=True)[:2])
     old, other, _ = replay(t, TEST, m.PLAIN, only="B")
     same = np.isin(chosen, old)
     tests["BPS alone"], tests["reference, same purchases as BPS"] = score(t, old, other), score(t, chosen[same], answers[same])
-    result["test on July to December 2026"] = tests
-    result["money"] = money(t, chosen, answers)
+    keep("test on July to December 2026", tests)
+    keep("money", money(t, chosen, answers))
     items, pool = expected(rows, TEST)
-    result["estimates"] = {"purchases to draw from": pool} | outcomes(t, items)
+    keep("estimates", {"purchases to draw from": pool} | outcomes(t, items))
     OUT.write_text(json.dumps(result, ensure_ascii=False, indent=1) + "\n")
-    print(json.dumps(result, ensure_ascii=False, indent=1))
 
 
 if __name__ == "__main__":
