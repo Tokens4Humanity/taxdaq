@@ -1,7 +1,6 @@
 """What should this medicine cost? Builds a price range for each medicine from public purchases in Brazil.
 
-    python3 scripts/medicine-reference.py            download what is new and rebuild public/medicine-prices.json
-    python3 scripts/medicine-reference.py --test     also repeat every test in research/medicine-reference.md
+    python3 scripts/medicine-reference.py    download and rebuild public/medicine-prices.json
 
 Sources: Compras.gov.br open data (awarded prices), Banco de Precos em Saude (BPS)
 and the CMED ceiling list. Downloads stay in work/medicines and are reused. Delete
@@ -134,8 +133,8 @@ def unit_of(name, amount, measure):
 
 
 def safe(name, unit):
-    """A vial with a strength per ml and no content could be any size."""
-    return not (unit == "FRASCO-AMPOLA" and re.search(r"/\s*ML", name))
+    """A vial with a strength per ml or in percent and no content could be any size."""
+    return not (unit == "FRASCO-AMPOLA" and re.search(r"/\s*ML|%", name))
 
 
 def compras():
@@ -147,6 +146,9 @@ def compras():
             unit = unit_of(r["nomeUnidadeFornecimento"], float(r["capacidadeUnidadeFornecimento"] or 0), r["siglaUnidadeMedida"])
             if not unit or not safe(name, unit):
                 skipped["unit missing or unclear"] += 1
+                continue
+            if r["estado"] not in REGION:
+                skipped["bought abroad"] += 1
                 continue
             if float(r["percentualMaiorDesconto"] or 0) > 0 or r["precoUnitario"] <= 0 or r["quantidade"] <= 0:
                 skipped["no unit price"] += 1
@@ -456,3 +458,66 @@ def ceilings(names, reported):
         if found:
             result[thing] = (min(f[0] for f in found), max(f[1] for f in found), len(found))
     return result
+
+
+# ---------- the file the page reads ----------
+
+LABEL = r"\b(DOSAGEM( FERRO| COMPRIMIDO| SOLUCAO ORAL| SOLUÇÃO ORAL)?|CONCENTRAÇ[AÃ]O|COMPOSIÇÃO( BÁSICA)?|FORMA FARMAC[EÊ]UTICA|APRESENTAÇÃO( FARMACÊUTICA)?|PRINCÍPIO ATIVO|INDICAÇÃO|TIPO( DE)?( USO| MEDICAMENTO)?|USO|APLICAÇÃO|CARACTERÍSTICAS? ADICIONA(L|IS)( \d)?|ADICIONA(L|IS)|OUTROS COMPONENTES|TEOR ALCOÓLICO)\s*:\s*"
+
+
+def readable(name):
+    """'SINVASTATINA, DOSAGEM: 20 MG' becomes 'Sinvastatina, 20 mg'."""
+    text = re.sub(LABEL, "", " ".join(name.split()))
+    text = re.sub(r"\s+([,)])", r"\1", re.sub(r"(\d)\s*(MG|MCG|ML|G|UI|MEQ)\b", r"\1 \2", text)).strip(" ,").lower()
+    text = re.sub(r"\bui\b", "UI", text)
+    text = re.sub(r"\b(vitamina|vitaminas) ([a-k]\d*)\b", lambda k: k.group(1) + " " + k.group(2).upper(), text)
+    return text[:1].upper() + text[1:]
+
+
+def purchases():
+    """All rows from January 2025, repeats left out, and how many rows were read and dropped."""
+    first, a = compras()
+    second, b = bps(range(START.year, date.today().year + 1))
+    rows, c = together(first, second)
+    return rows, {"Compras.gov.br": dict(a), "BPS": dict(b), "both": dict(c), "purchases": len(rows)}
+
+
+def publish(today):
+    rows, read_ = purchases()
+    t = Table(rows)
+    recent = np.flatnonzero(t.day > today.toordinal() - YEAR)
+    found, base, steps = reference(t, recent, FULL)
+    names = {t.things[k]: rows[entry["rows"][0]]["name"] for k, entry in found.items()}
+    ceiling = ceilings(names, [r for r in rows if r["source"] == "B"])
+    out = []
+    for k, entry in found.items():
+        thing, index = t.things[k], entry["rows"]
+        middle = np.array([read(entry, steps, t.logq[i], t.region[i])[1] for i in index])
+        # Public records to open: the newest ones that paid close to the middle price. Never the far ones.
+        near = [i for i, x in zip(index, np.abs(t.logp[index] - middle)) if x < np.log(1.15) and rows[i]["source"] == "C"]
+        links = list(dict.fromkeys(rows[i]["purchase"] for i in sorted(near, key=lambda i: -t.day[i])))[:3]
+        top = ceiling.get(thing)
+        out.append([
+            thing[0], thing[1].capitalize() if " " not in thing[1] else re.sub(r" (ML|G|MCL|MG)$", lambda z: z.group().lower(), thing[1].capitalize()),
+            readable(names[thing]), [round(float(v), 4) for v in entry["quartiles"]], round(float(entry["slope"]), 4),
+            [int(round(float(np.exp(entry[side])))) for side in ("low", "high")], int(round(float(np.exp(np.median(t.logq[index]))))),
+            entry["buyers"], len(index), str(date.fromordinal(int(t.day[index].max()))),
+            [float("%.4g" % top[0]), float("%.4g" % top[1]), top[2]] if top else 0, links,
+        ])
+    out.sort(key=lambda r: (r[2], r[1]))
+    data = {
+        "from": str(today - timedelta(YEAR - 1)), "to": str(today), "purchases": sum(r[8] for r in out),
+        "buyers": len(set(t.buyer[np.concatenate([e["rows"] for e in found.values()])])),
+        "regions": dict(zip("N NE CO SE S".split(), [round(float(s), 4) for s in steps])),
+        "fields": ["catmat", "unit", "name", "log quartiles", "slope", "quantities seen", "usual quantity", "buyers", "purchases", "latest", "ceiling", "records"],
+        "medicines": out,
+    }
+    (ROOT / "public" / "medicine-prices.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("],[", "],\n[") + "\n")
+    print("%d medicines, %d purchases, %d buyers. Ceiling for %d. Quantity slope %.3f." % (len(out), data["purchases"], data["buyers"], sum(bool(r[10]) for r in out), base))
+    print(json.dumps(read_))
+
+
+if __name__ == "__main__":
+    day = date.today()
+    download(day)
+    publish(day)
