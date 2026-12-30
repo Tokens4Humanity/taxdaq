@@ -186,9 +186,13 @@ export function ClockSources({
                   ? pt
                     ? "Aplicamos a última proporção de tributos no PIB aos dois anos."
                     : "We apply the last available tax-to-GDP share to both years."
-                  : pt
-                    ? "Projetamos a arrecadação do ano anterior pelo crescimento do PIB nominal."
-                    : "We scale the previous year’s receipts by nominal GDP growth."}{" "}
+                  : signal
+                    ? pt
+                      ? "Projetamos a arrecadação do ano anterior com taxas de crescimento por esfera de governo, explicadas abaixo."
+                      : "We project the previous year’s receipts with growth rates by level of government, explained below."
+                    : pt
+                      ? "Projetamos a arrecadação do ano anterior pelo crescimento do PIB nominal."
+                      : "We scale the previous year’s receipts by nominal GDP growth."}{" "}
               {r.priorGDP && (
                 <>
                   {pt ? "PIB" : "GDP"} · {r.year - 1} {fmt(r.priorGDP)} →{" "}
@@ -199,7 +203,8 @@ export function ClockSources({
                       "https://www.imf.org/en/publications/weo/weo-database"
                     }
                   >
-                    {prev?.source} ↗
+                    {/* Annual totals come from the IMF unless the row has its own URL. */}
+                    {tr(prev?.url ? prev.source : "IMF")} ↗
                   </a>
                 </>
               )}
