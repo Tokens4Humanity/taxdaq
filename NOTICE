@@ -33,6 +33,9 @@ Bank and UNODC and from the official records linked in data/cases.json.
 Municipal procurement pilot records come from Brazil’s Portal Nacional de
 Contratações Públicas (PNCP) and the Tribunal de Contas do Estado de São Paulo
 (TCESP) as linked in data/procurement-prices.json.
+Medicine price ranges (public/medicine-prices.json) derive from Compras.gov.br open
+data, the Banco de Preços em Saúde of Brazil’s Ministry of Health and the CMED price
+list published by Anvisa. See research/medicine-reference.md.
 Neighboring-city school comparison records come from Brazil’s National Treasury
 (SICONFI), IBGE (Censo Escolar and Censo 2022) and INEP (IDEB, SAEB, INSE and
 educational indicators) as linked in data/education-peers.json.

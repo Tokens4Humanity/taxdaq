@@ -22,6 +22,7 @@ import {
 import { Countries, Correlation, Efficiency } from "./explore.jsx";
 import { Debt } from "./debt.jsx";
 import { PublicOutcomes } from "./public-outcomes.jsx";
+import { MedicinePrices } from "./medicine-prices.jsx";
 import { SalaryComparison } from "./salary.jsx";
 import { Installments } from "./installments.jsx";
 export const nav = {
@@ -46,6 +47,7 @@ export const pages = {
   "/correlation": Correlation,
   "/efficiency": Efficiency,
   "/public-outcomes": PublicOutcomes,
+  "/medicine-prices": MedicinePrices,
   "/history": History,
   "/hidden-tax": Hidden,
   "/sources": Sources,
@@ -57,6 +59,7 @@ export const routeNames = {
   "/sitemap": "Search the TAXDAQ site map",
   "/efficiency": "Government efficiency",
   "/public-outcomes": "Public Outcomes",
+  "/medicine-prices": "Medicine prices",
   "/hidden-tax": "Hidden tax calculator",
   "/installments": "Loan X-ray",
 };
@@ -321,6 +324,7 @@ function Shell({
           {showLoans && <a href={href("/installments")}>{tr("Loan X-ray")}</a>}
           <a href={href("/efficiency")}>{tr("Government efficiency")}</a>
           <a href={href("/public-outcomes")}>{tr("Public Outcomes")}</a>
+          <a href={url("/medicine-prices")}>{tr("Medicine prices")}</a>
           <a href={href("/sources")}>{tr("Method & sources")}</a>
           <a href={url("/sitemap")}>{tr("Site map")}</a>
         </div>

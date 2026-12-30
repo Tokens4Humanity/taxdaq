@@ -1,0 +1,465 @@
+{
+ "about": "Tests of the medicine price reference. See research/medicine-reference.md.",
+ "checked": "2026-12-30",
+ "published": {
+  "medicines": 2681,
+  "purchases": 112957,
+  "buyers": 1322,
+  "from": "2025-12-31",
+  "to": "2026-12-30"
+ },
+ "rows": {
+  "Compras.gov.br": {
+   "read": 274063,
+   "unit missing, unclear or in conflict with the name": 24621,
+   "no unit price": 966,
+   "bought abroad": 1
+  },
+  "BPS": {
+   "read": 61441,
+   "unit missing, unclear or in conflict with the name": 517
+  },
+  "both": {
+   "lots added to another": 5018,
+   "in both sources": 7017
+  },
+  "purchases": 297364
+ },
+ "read by hand": {
+  "right": 180,
+  "cannot tell": 17,
+  "wrong": 3,
+  "wrong, range": [
+   0.0051,
+   0.0432
+  ],
+  "wrong or cannot tell, range": [
+   0.0657,
+   0.1494
+  ]
+ },
+ "registrations": {
+  "tablets and capsules": {
+   "with a listed registration": 19180,
+   "substance differs": 109,
+   "form or content differs": 223,
+   "strength compared": 18279,
+   "strength differs": 301
+  },
+  "other forms": {
+   "with a listed registration": 16644,
+   "substance differs": 266,
+   "form or content differs": 1866,
+   "strength compared": 15574,
+   "strength differs": 1863
+  }
+ },
+ "spread": {
+  "purchases": 107971,
+  "medicines": 1900,
+  "explained": {
+   "quantity": {
+    "explained": 0.1685,
+    "range": [
+     0.1446,
+     0.1886
+    ]
+   },
+   "region": {
+    "explained": 0.0233,
+    "range": [
+     0.0094,
+     0.0351
+    ]
+   },
+   "month": {
+    "explained": -0.0032,
+    "range": [
+     -0.0077,
+     0.0021
+    ]
+   },
+   "level of government": {
+    "explained": 0.0266,
+    "range": [
+     0.0142,
+     0.0397
+    ]
+   },
+   "purchase method": {
+    "explained": 0.059,
+    "range": [
+     0.0434,
+     0.0736
+    ]
+   },
+   "all together": {
+    "explained": 0.2119,
+    "range": [
+     0.1873,
+     0.24
+    ]
+   }
+  },
+  "price change for ten times the quantity": -0.1427,
+  "upper over lower quarter": 1.338,
+  "upper over lower quarter, adjusted": 1.313
+ },
+ "choice on January to June 2026, loss": {
+  "plain": 0.16813,
+  "quantity": 0.15622,
+  "quantity and region": 0.15474
+ },
+ "test on July to December 2026": {
+  "reference": {
+   "purchases": 54835,
+   "buyers": 950,
+   "medicines": 2772,
+   "below": 0.2655,
+   "inside": 0.4624,
+   "above": 0.2721,
+   "inside range": [
+    0.4477,
+    0.476
+   ],
+   "inside, buyers equal": 0.3904,
+   "above, buyers equal": 0.3867,
+   "typical error": 0.1557,
+   "typical error range": [
+    0.1492,
+    0.1636
+   ],
+   "within a quarter": 0.6644,
+   "loss": 0.13783
+  },
+  "buyers new to the medicine": {
+   "purchases": 36838,
+   "buyers": 920,
+   "medicines": 2684,
+   "below": 0.2553,
+   "inside": 0.4547,
+   "above": 0.2901,
+   "inside range": [
+    0.4368,
+    0.47
+   ],
+   "inside, buyers equal": 0.3859,
+   "above, buyers equal": 0.39,
+   "typical error": 0.1637,
+   "typical error range": [
+    0.1555,
+    0.1731
+   ],
+   "within a quarter": 0.6457,
+   "loss": 0.14854
+  },
+  "medicines bought ten times or more": {
+   "purchases": 48344,
+   "buyers": 896,
+   "medicines": 1220,
+   "below": 0.2657,
+   "inside": 0.4655,
+   "above": 0.2688,
+   "inside range": [
+    0.4504,
+    0.48
+   ],
+   "inside, buyers equal": 0.3881,
+   "above, buyers equal": 0.3858,
+   "typical error": 0.1526,
+   "typical error range": [
+    0.1462,
+    0.16
+   ],
+   "within a quarter": 0.6731,
+   "loss": 0.13426
+  },
+  "cities only": {
+   "purchases": 23390,
+   "buyers": 271,
+   "medicines": 2121,
+   "below": 0.2658,
+   "inside": 0.4764,
+   "above": 0.2578,
+   "inside range": [
+    0.4498,
+    0.4993
+   ],
+   "inside, buyers equal": 0.4478,
+   "above, buyers equal": 0.3138,
+   "typical error": 0.1568,
+   "typical error range": [
+    0.1473,
+    0.1696
+   ],
+   "within a quarter": 0.6659,
+   "loss": 0.131
+  },
+  "plain median": {
+   "purchases": 54835,
+   "buyers": 950,
+   "medicines": 2772,
+   "below": 0.2338,
+   "inside": 0.4912,
+   "above": 0.275,
+   "inside range": [
+    0.474,
+    0.5064
+   ],
+   "inside, buyers equal": 0.4035,
+   "above, buyers equal": 0.4315,
+   "typical error": 0.1657,
+   "typical error range": [
+    0.1562,
+    0.175
+   ],
+   "within a quarter": 0.6382,
+   "loss": 0.15323
+  },
+  "another medicine (placebo)": {
+   "purchases": 54835,
+   "buyers": 950,
+   "medicines": 2772,
+   "below": 0.4668,
+   "inside": 0.0508,
+   "above": 0.4824,
+   "inside range": [
+    0.0489,
+    0.0529
+   ],
+   "inside, buyers equal": 0.0472,
+   "above, buyers equal": 0.5766,
+   "typical error": 5.7276,
+   "typical error range": [
+    5.5643,
+    5.8892
+   ],
+   "within a quarter": 0.0721,
+   "loss": 1.10043
+  },
+  "BPS alone": {
+   "purchases": 38436,
+   "buyers": 754,
+   "medicines": 911,
+   "below": 0.2177,
+   "inside": 0.4496,
+   "above": 0.3327,
+   "inside range": [
+    0.4315,
+    0.4688
+   ],
+   "inside, buyers equal": 0.3173,
+   "above, buyers equal": 0.5335,
+   "typical error": 0.18,
+   "typical error range": [
+    0.169,
+    0.1913
+   ],
+   "within a quarter": 0.6131,
+   "loss": 0.15961
+  },
+  "reference, same purchases as BPS": {
+   "purchases": 38436,
+   "buyers": 754,
+   "medicines": 911,
+   "below": 0.2626,
+   "inside": 0.4696,
+   "above": 0.2678,
+   "inside range": [
+    0.4525,
+    0.486
+   ],
+   "inside, buyers equal": 0.3682,
+   "above, buyers equal": 0.4121,
+   "typical error": 0.1528,
+   "typical error range": [
+    0.1456,
+    0.1611
+   ],
+   "within a quarter": 0.6773,
+   "loss": 0.13076
+  }
+ },
+ "money": {
+  "value awarded, R$": 8835971002,
+  "left out as likely unit errors": 1130,
+  "purchases above": 14061,
+  "freed at the middle price, R$": 467747091,
+  "share": 0.0529,
+  "share range": [
+   0.028,
+   0.089
+  ],
+  "share, only down to the upper quarter": 0.0278,
+  "its range": [
+   0.0138,
+   0.0488
+  ],
+  "share without the ten largest": 0.0448,
+  "by level": {
+   "M": {
+    "share": 0.0859,
+    "value": 1603479486
+   },
+   "E": {
+    "share": 0.0734,
+    "value": 2515186184
+   },
+   "F": {
+    "share": 0.0308,
+    "value": 4717305332
+   }
+  },
+  "extra tablets and capsules": 831777101,
+  "their freed value, R$": 215354937,
+  "tablets and capsules awarded": 7673203502,
+  "extra as a share of them": [
+   0.0735,
+   0.1465
+  ],
+  "buyers in both halves": 163,
+  "repeats, correlation": 0.447,
+  "repeats range": [
+   0.271,
+   0.589
+  ],
+  "share of the freed value from buyers above the middle in the other half": 0.7786
+ },
+ "estimates": {
+  "purchases to draw from": 2323,
+  "purchases": 1200,
+  "items compared": 4295,
+  "unsold": 0.1979,
+  "by estimate": [
+   {
+    "estimate over reference": [
+     0,
+     0.5
+    ],
+    "items": 25,
+    "unsold": 0.48,
+    "unsold range": [
+     0.25,
+     0.7083
+    ],
+    "paid over reference, median": 0.342
+   },
+   {
+    "estimate over reference": [
+     0.5,
+     0.75
+    ],
+    "items": 123,
+    "unsold": 0.5854,
+    "unsold range": [
+     0.4279,
+     0.7175
+    ],
+    "paid over reference, median": 0.63
+   },
+   {
+    "estimate over reference": [
+     0.75,
+     1
+    ],
+    "items": 588,
+    "unsold": 0.4048,
+    "unsold range": [
+     0.3373,
+     0.4745
+    ],
+    "paid over reference, median": 0.866
+   },
+   {
+    "estimate over reference": [
+     1,
+     1.25
+    ],
+    "items": 1060,
+    "unsold": 0.2764,
+    "unsold range": [
+     0.2326,
+     0.3184
+    ],
+    "paid over reference, median": 0.981
+   },
+   {
+    "estimate over reference": [
+     1.25,
+     1.5
+    ],
+    "items": 708,
+    "unsold": 0.1243,
+    "unsold range": [
+     0.0792,
+     0.1861
+    ],
+    "paid over reference, median": 1.01
+   },
+   {
+    "estimate over reference": [
+     1.5,
+     2
+    ],
+    "items": 720,
+    "unsold": 0.1,
+    "unsold range": [
+     0.0632,
+     0.1523
+    ],
+    "paid over reference, median": 1.013
+   },
+   {
+    "estimate over reference": [
+     2,
+     3
+    ],
+    "items": 565,
+    "unsold": 0.0885,
+    "unsold range": [
+     0.0458,
+     0.1769
+    ],
+    "paid over reference, median": 1.038
+   },
+   {
+    "estimate over reference": [
+     3,
+     10
+    ],
+    "items": 506,
+    "unsold": 0.0494,
+    "unsold range": [
+     0.02,
+     0.1246
+    ],
+    "paid over reference, median": 1.068
+   }
+  ],
+  "same purchase, estimate under 0.75 against 0.75 to 1.5": {
+   "gap": 0.2658,
+   "range": [
+    0.1773,
+    0.353
+   ],
+   "purchases": 45
+  },
+  "same purchase, estimate 0.75 to 1.25 against 1.25 to 2 (added after the first run)": {
+   "gap": 0.1897,
+   "range": [
+    0.134,
+    0.2385
+   ],
+   "purchases": 102
+  },
+  "sold items": 3443,
+  "estimate over reference, median": 1.361,
+  "typical error of the buyer's estimate": 0.4252,
+  "typical error of the reference": 0.153,
+  "reference closer than the estimate": 0.677,
+  "closer range": [
+   0.5828,
+   0.7431
+  ]
+ }
+}

@@ -17,6 +17,7 @@ import re
 import sys
 import time
 import unicodedata
+import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
@@ -179,7 +180,13 @@ def compras():
 def bps(years):
     skipped, rows = Counter(), []
     for year in years:
-        pack = zipfile.ZipFile(fetch(BPS % year, "%d_csv.zip" % year))
+        try:
+            pack = zipfile.ZipFile(fetch(BPS % year, "%d_csv.zip" % year))
+        except urllib.error.HTTPError as error:
+            if error.code in (403, 404) and year == max(years):  # the new year's file comes out weeks later
+                print("BPS has no file for %d yet." % year)
+                continue
+            raise
         for r in csv.DictReader(io.TextIOWrapper(pack.open(pack.namelist()[0]), encoding="utf-8"), delimiter=";"):
             if r["co_classe"] != str(CLASS):
                 continue
@@ -416,16 +423,28 @@ def units_in_box(text, unit):
     if kind == "FRASCO" and " " not in unit and re.search(r"\bFA\b", text):
         return None
     if kind in ("COMPRIMIDO", "CAPSULA", "DRAGEA", "SUPOSITORIO"):
-        counts = re.findall(r"X\s*(\d+)(?!\s*(?:G|ML|MG|MCG|L)\b|[\d,])", text)
+        counts = re.findall(r"\bX\s*(\d+)(?!\s*(?:G|ML|MG|MCG|L)\b|[\d,])", text)
         if not counts or (len(counts) > 1 and "+" in text):  # kits of several products
             return None
-        return int(np.prod([int(c) for c in counts]))
+        held = int(np.prod([int(c) for c in counts]))
+        packs = re.search(r"\b(?:CX|CT)\s*(\d+)\s+([A-Z]+)", text)  # "CT 25 BL ... X 20" is 500
+        if not packs or (packs.group(2) in ("BL", "STR", "ENV") and held > 60):  # no strip holds 350: that is the box
+            return held
+        return held * int(packs.group(1))
+    if kind in ("SACHE", "ENVELOPE") and re.search(r"\bCOM\b", text):
+        return None
     if " " in unit:
         amount, measure = unit.split(" ")[1:]
-        if not re.search(r"(?<![\d,])%s(?:,0+)?\s*%s\b" % (re.escape(amount), measure), text):
+        measure = r"(?:DOS|ACION|JATO|ATOMIZ)\w*" if measure == "DOSES" else measure + r"\b"
+        if not re.search(r"(?<![\d,])%s(?:,0+)?\s*%s" % (re.escape(amount), measure), text):
             return None
-    found = re.search(r"\b(\d+)\s*(?:AMP|FA|FR|BG|SER|BOLS\w*|ENV|SACH\w*)\b", text.split("+")[0])
-    return int(found.group(1)) if found else 1
+    # "CX 40 EST X AMP", "CT 2 BL X 5 AMP", "CT ENV AL X 15". The box begins at CX or CT and ends at the first extra.
+    box = re.search(r"\b(?:CX|CT)\b.*", text)
+    box = (box.group() if box else text).split("+")[0]
+    outer = re.match(r"(?:CX|CT)\s+(?:C/\s*)?(\d+)\s+[A-Z]", box)
+    inner = re.search(r"\b(\d+)\s*(?:AMP|FA|FR|BG|SER|BOLS\w*|ENV|SACH\w*|CARP|FLAC)\b", box)
+    last = re.search(r"\bX\s*(\d+)\s*(?:$|\(|SACH|ENV)", box)
+    return int(np.prod([int(text) for text in {k.span(1): k.group(1) for k in (outer, inner, last) if k}.values()]))
 
 
 def products():
@@ -451,7 +470,8 @@ def ceilings(names, reported):
     for row in products():
         what, text = substance(row["SUBSTÂNCIA"]), row["APRESENTAÇÃO"]
         registered[re.sub(r"\D", "", row["REGISTRO"])] = (what, strength(text))
-        if row["REGIME DE PREÇO"] != "Regulado" or row["COMERCIALIZAÇÃO 2025"] != "Sim":
+        sold = next(value for name, value in row.items() if name.startswith("COMERCIALIZAÇÃO"))
+        if row["REGIME DE PREÇO"] != "Regulado" or sold != "Sim":
             continue
         kind = "PMVG" if row["CAP"] == "Sim" else "PF"
         prices = [real(value) for name, value in row.items() if re.fullmatch(kind + r" [\d,]+ ?%", name)]
@@ -475,6 +495,10 @@ def ceilings(names, reported):
         allowed = {w for w, codes in known.items() if len(codes) >= max(2, 0.2 * max(map(len, known.values())))}
         if not mixed:
             allowed.add(substance(base(name)))
+        # An antibody joined to a drug is another medicine: trastuzumabe deruxtecana is not trastuzumabe.
+        joined = re.search(r"DERUXTECAN|ENTANSIN|GOVITECAN|VEDOTIN|OZOGAMICIN", plain(name))
+        if joined:
+            allowed = {w for w in {k[0] for k in listed} if joined.group() in w and base(name).split()[0] in w}
         found = []
         for what, amount in itertools.product(allowed, same_strength(name, thing[1])):
             for low, high, text in listed.get((what, amount, special(name)), []):

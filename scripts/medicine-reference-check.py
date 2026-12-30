@@ -7,6 +7,7 @@ Run scripts/medicine-reference.py first: it downloads the data. Needs numpy.
 Writes data/medicine-reference.json. Group figures only.
 """
 
+import csv
 import gzip
 import hashlib
 import importlib.util
@@ -85,6 +86,7 @@ def score(t, rows, answers, draws=1000):
         "below": round(float(below.mean()), 4), "inside": round(float(1 - below.mean() - above.mean()), 4), "above": round(float(above.mean()), 4),
         "inside range": redraw(buyers, lambda w: (w * ~(below | above)).sum() / w.sum(), draws),
         "inside, buyers equal": round(float((each * ~(below | above)).sum() / each.sum()), 4),
+        "above, buyers equal": round(float((each * above).sum() / each.sum()), 4),
         "typical error": round(float(np.exp(np.median(miss)) - 1), 4),
         "typical error range": redraw(buyers, lambda w: np.exp(weighted_median(miss, w)) - 1, draws),
         "within a quarter": round(float((miss < np.log(1.25)).mean()), 4),
@@ -151,6 +153,11 @@ def registrations(rows):
             count[kind, "strength compared"] += 1
             count[kind, "strength differs"] += theirs not in ours
     return {k: {b: n for (a, b), n in count.items() if a == k} for k in ("tablets and capsules", "other forms")}
+
+
+def wilson(k, n, z=1.96):
+    middle, half = (k / n + z * z / 2 / n) / (1 + z * z / n), z * np.sqrt(k / n * (1 - k / n) / n + z * z / 4 / n / n) / (1 + z * z / n)
+    return [round(float(middle - half), 4), round(float(middle + half), 4)]
 
 
 # ---------- the tests ----------
@@ -237,6 +244,7 @@ def money(t, rows, answers, draws=1000):
         "by level": {k: {"share": round(float(full[level == k].sum() / value[level == k].sum()), 4), "value": round(float(value[level == k].sum()))} for k in "MEF"},
         "extra tablets and capsules": round(float((full / middle)[solid].sum())), "their freed value, R$": round(float(full[solid].sum())),
         "tablets and capsules awarded": round(float((amount * sane)[solid].sum())),
+        "extra as a share of them": redraw(buyers, lambda w: (w * full / middle)[solid].sum() / (w * amount * sane)[solid].sum(), draws),
         "buyers in both halves": int(enough.sum()), "repeats, correlation": round(float(np.corrcoef(pair.T)[0, 1]), 3), "repeats range": [round(float(v), 3) for v in np.quantile(again, [0.025, 0.975])],
         "share of the freed value from buyers above the middle in the other half": round(float(full[enough[buyers] & (other > 0)].sum() / full[enough[buyers]].sum()), 4),
     }
@@ -288,20 +296,24 @@ def outcomes(t, items):
         sold = pick & ~unsold & np.isfinite(paid)
         table.append({"estimate over reference": [a, b], "items": int(pick.sum()), "unsold": round(float(unsold[pick].mean()), 4),
                       "unsold range": redraw(code[pick], lambda w, u=unsold[pick]: (w * u).sum() / w.sum(), 500), "paid over reference, median": round(float(np.exp(np.median(paid[sold]))), 3)})
-    # Inside the same purchase: the terms, the place and the buyer are equal.
-    low, fair = sane & (ratio < np.log(0.75)), sane & (ratio >= np.log(0.75)) & (ratio < np.log(1.5))
-    gaps, weights = [], []
-    for g in m.split(code):
-        if low[g].any() and fair[g].any():
-            gaps.append(unsold[g][low[g]].mean() - unsold[g][fair[g]].mean())
-            weights.append(1 / (1 / low[g].sum() + 1 / fair[g].sum()))
-    gaps, weights = np.array(gaps), np.array(weights)
+    def inside(first, second):
+        """Unsold share of the first group less the second, inside one purchase: the terms, the place and the buyer are equal."""
+        gaps, weights = [], []
+        for g in m.split(code):
+            a, b = g[first[g]], g[second[g]]
+            if len(a) and len(b):
+                gaps.append(unsold[a].mean() - unsold[b].mean())
+                weights.append(1 / (1 / len(a) + 1 / len(b)))
+        gaps, weights = np.array(gaps), np.array(weights)
+        return {"gap": round(float((gaps * weights).sum() / weights.sum()), 4), "range": redraw(np.arange(len(gaps)), lambda w: (w * gaps * weights).sum() / (w * weights).sum()), "purchases": len(gaps)}
+
+    between = lambda a, b: sane & (np.exp(ratio) >= a) & (np.exp(ratio) < b)
     sold = sane & ~unsold & np.isfinite(paid) & (np.abs(paid) < np.log(10))
     own, ours = np.abs(paid - ratio)[sold], np.abs(paid)[sold]
     return {
         "purchases": len(items), "items compared": int(sane.sum()), "unsold": round(float(unsold[sane].mean()), 4), "by estimate": table,
-        "same purchase: unsold more often when the estimate is under 0.75 of the reference": round(float((gaps * weights).sum() / weights.sum()), 4),
-        "its range": redraw(np.arange(len(gaps)), lambda w: (w * gaps * weights).sum() / (w * weights).sum()), "purchases with both": len(gaps),
+        "same purchase, estimate under 0.75 against 0.75 to 1.5": inside(between(0, 0.75), between(0.75, 1.5)),
+        "same purchase, estimate 0.75 to 1.25 against 1.25 to 2 (added after the first run)": inside(between(0.75, 1.25), between(1.25, 2)),
         "sold items": int(sold.sum()), "estimate over reference, median": round(float(np.exp(np.median(ratio[sane]))), 3),
         "typical error of the buyer's estimate": round(float(np.exp(np.median(own)) - 1), 4), "typical error of the reference": round(float(np.exp(np.median(ours)) - 1), 4),
         "reference closer than the estimate": round(float((ours < own).mean()), 4), "closer range": redraw(code[sold], lambda w: (w * (ours < own)).sum() / w.sum()),
@@ -321,7 +333,13 @@ def main():
         result[name] = value
         print(name, json.dumps(value, ensure_ascii=False), flush=True)
 
+    page = json.loads((m.ROOT / "public" / "medicine-prices.json").read_text())
+    keep("published", {"medicines": len(page["medicines"])} | {k: page[k] for k in ("purchases", "buyers", "from", "to")})
     keep("rows", read)
+    with open(m.ROOT / "data" / "medicine-reference-check.csv") as file:
+        verdicts = Counter(r["verdict"] for r in csv.DictReader(file))
+    total = sum(verdicts.values())
+    keep("read by hand", dict(verdicts) | {"wrong, range": wilson(verdicts["wrong"], total), "wrong or cannot tell, range": wilson(verdicts["wrong"] + verdicts["cannot tell"], total)})
     keep("registrations", registrations(rows))
     keep("spread", spread(t))
     keep("choice on January to June 2026, loss", {
