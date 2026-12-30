@@ -46,6 +46,36 @@ Tables 2 and 5 of the [Treasury’s fourth-quarter 2025 accounts](https://apiape
 
 Of total revenue, R$3,794,740 million is the 2024 gross tax measure in the 2025 bulletin. Other revenue of R$841,481 million includes interest, transfers and contributions outside the tax measure. The accounts’ full social contributions line runs R$96,966 million higher than the tax bulletin’s narrower line. The resulting financing gap equals reported net borrowing of R$741,754 million. This excludes refinancing of maturing debt. Functional shares allocate spending proportionally and do not trace specific tax receipts to programs.
 
+## Federal loans in the 2026 category mix
+
+The clock updates each category with [federal spending from January to August](../src/spending-signals.js). The budget functions in Siconfi RREO Annex 02 include federal loans. The annual base does not. The Treasury records loans as [transactions in financial assets](https://cdn.tesouro.gov.br/sistemas-internos/apex/producao/sistemas/thot/arquivos/publicacoes/38873_1226693/anexos/23453_748673/Nota%20metodol%C3%B3gica%202%20-%20Concilia%C3%A7%C3%A3o%20GCO.pdf#page=16), and the functional report must [equal expense plus net investment in nonfinancial assets](https://cdn.tesouro.gov.br/sistemas-internos/apex/producao/sistemas/thot/arquivos/publicacoes/38873_1226693/anexos/24704_769883/Nota%20Metodol%C3%B3gica%20n%C2%BA%204%20-%20Metodologia%20de%20elabora%C3%A7%C3%A3o%20da%20despesa%20por%20fun%C3%A7%C3%A3o%20do%20Governo%20Geral%20de%20acordo%20com%20a%20classifica%C3%A7%C3%A3o%20COFOG.pdf#page=19). We subtract loans from every category where they exceed 1% of the federal amount, except education.
+
+| Category, R$ million | RREO 2025 | Loans 2025 | RREO 2026 | Loans 2026 | Main loans |
+|---|---:|---:|---:|---:|---|
+| Environment | 13,256 | 11,120 | 32,325 | 29,382 | National Climate Change Fund |
+| Other economic affairs | 17,974 | 1,196 | 27,477 | 7,747 | Coffee, family farming, exports, tourism and land reform |
+| Other social protection | 280,298 | 19,086 | 285,044 | 14,293 | Workers’ fund (FAT) lending to BNDES |
+| Recreation & culture | 1,251 | 500 | 1,998 | 600 | Audiovisual fund loans and returnable investments |
+| Education, not subtracted | 96,638 | 3,614 | 116,415 | 4,960 | FIES student loans |
+
+Loans are expense element 66 in the [monthly files of Portal da Transparência](https://portaldatransparencia.gov.br/download-de-dados/despesas-execucao), excluding intra-budget entries. The audiovisual fund’s returnable investments use element 84. Totals in the four adjusted categories match the RREO within 0.11%. Loans are at most 0.2% of any other category. The Portal lacks most of the legislative and judicial branches, so loans there are unchecked.
+
+Calendar 2024 tests the boundary against the central government column of the functional report. It separates the two readings in three budget functions.
+
+| Federal function in 2024, R$ million | With loans | Without loans | Functional report |
+|---|---:|---:|---:|
+| Environment | 14,144 | 3,688 | 3,511 (table 29) |
+| Labor | 108,933 | 80,654 | 81,734 (table 5, unemployment) |
+| Communications | 2,266 | 1,055 | 928 (table 20) |
+
+The unemployment row holds only benefits, so it does not rule out loans by itself. The R$28,279 million lent in 2024 does not fit elsewhere: other expenses total R$33,057 million in all of social protection, of which R$13,126 million is housing (table 6), and R$4,164 million in general economic, commercial and labor affairs (table 21).
+
+The test is inconclusive for agriculture and culture, where the report exceeds both readings. Farm, export and audiovisual credit rely on the Treasury’s rule, which names Pronaf, Proex and the audiovisual fund.
+
+FIES stays in education because the Treasury counted part of it as spending until 2020 and was still reviewing later years in its 2024 note. The Pé-de-Meia scholarship fund also stays. Federal contributions rose from R$1,000 million to R$9,500 million and are not loans. They use expense element 84, like the audiovisual investments. The same Treasury note [records contributions to the student-loan guarantee funds as spending](https://cdn.tesouro.gov.br/sistemas-internos/apex/producao/sistemas/thot/arquivos/publicacoes/38873_1226693/anexos/23453_748673/Nota%20metodol%C3%B3gica%202%20-%20Concilia%C3%A7%C3%A3o%20GCO.pdf#page=17), so we keep them.
+
+Run `python3 scripts/brazil-loans-check.py` to rebuild the table and the 2024 test.
+
 ## Household scenario for 2026
 
 A private-sector employee in São Paulo or Espírito Santo earns twelve equal gross payments, with no dependents, investment income or separate thirteenth salary. This is a scenario for regular wages, not an individualized return.
