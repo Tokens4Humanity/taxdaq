@@ -46,7 +46,7 @@ The functional table covers 89% of the account in Canada and 91% in Kenya. We sc
 
 ## Checks
 
-`python3 scripts/nine-to-five-check.py` compares the file with sources that did not feed it.
+`python3 scripts/nine-to-five-check.py` compares the file with sources that did not feed it. All of them start from what each government reports, so a match tests our processing and not the accounts.
 
 | Claim | Check | Result |
 |---|---|---|
@@ -61,6 +61,8 @@ The functional table covers 89% of the account in Canada and 91% in Kenya. We sc
 ## What the picture can get wrong
 
 - It can read as “working for the government”, the usual criticism of [Tax Freedom Day](https://en.wikipedia.org/wiki/Tax_Freedom_Day). The sentence is conditional and compares two amounts. It says nothing about anyone’s salary, and a link leads to My Taxes for that.
+- The order covers 63 countries, not the world. In the same outlook for 2024, net interest (`GGXONLB_NGDP` minus `GGXCNL_NGDP`) is 8.8% of GDP in Egypt, 7.8% in Pakistan and 7.6% in Sri Lanka, against 6.0% in Brazil. None of the three has a table by function since 2022.
+- GDP is not income. In 2023 [gross national income](https://data.worldbank.org/indicator/NY.GNP.MKTP.CN?locations=IE-KI) was 75% of [GDP](https://data.worldbank.org/indicator/NY.GDP.MKTP.CN?locations=IE-KI) in Ireland and 165% in Kiribati, so Ireland closes early and Kiribati late.
 - Spending is not a slice of GDP. Pensions and interest move income to people and lenders, who can spend it again.
 - No tax is tied to the function drawn beside it. The outer line only shows how much of the total was covered by taxes, by other revenue and by the deficit.
 - Interest is gross and nominal. Part of it makes up for inflation, so it looks longer in countries with high inflation. Interest that governments receive counts as other revenue.
