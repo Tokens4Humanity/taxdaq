@@ -5073,6 +5073,14 @@ body:has(.sal-audit[open]) {
   border-radius: 0 4px 4px 0;
   background: #a5814b;
 }
+.med .med-kinds th,
+.med .med-kinds td {
+  width: auto;
+}
+.med .med-kinds th:nth-child(2),
+.med .med-kinds td:nth-child(2) {
+  text-align: right;
+}
 .med-records a {
   white-space: nowrap;
 }

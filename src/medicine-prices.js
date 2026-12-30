@@ -130,12 +130,115 @@ export function range(medicine, quantity, step = 0) {
 
 export const thin = (medicine) => medicine.buyers < enoughBuyers;
 
+// The list of ceilings can miss a product. If normal prices are above every
+// ceiling we found, the ceiling says nothing about one price.
+export function ceilingHolds(medicine, fair) {
+  if (!medicine.ceiling) return false;
+  const usual = range(medicine, medicine.usual).middle;
+  return Math.max(fair.middle, usual) <= medicine.ceiling.high;
+}
+
 // Where a price falls. Ten times the middle is more often a box than a unit.
 export function place(price, { low, middle, high }, ceiling) {
   if (!(price > 0)) return null;
   if (price >= 10 * middle || price <= middle / 10) return "unit";
   if (ceiling && price > ceiling.high) return "ceiling";
   return price < low ? "below" : price > high ? "above" : "inside";
+}
+
+export const unitCount = (n, pt, num) =>
+  num(n) + (pt ? " unidade" : " unit") + (n === 1 ? "" : "s");
+
+const sizes = [
+  [10, "under 10 units", ["under 10 units", "menos de 10 unidades"]],
+  [100, "10 to 99 units", ["10 to 99 units", "10 a 99 unidades"]],
+  [500, "100 to 499 units", ["100 to 499 units", "100 a 499 unidades"]],
+];
+const noSeller = (study) =>
+  study["no seller"][
+    "other purchases, items matched by text (added after a review)"
+  ];
+export const unsold = (study, from) =>
+  noSeller(study)["by estimate"].find(
+    (r) => r["estimate over reference"][0] === from,
+  ).unsold;
+export const bySize = (study) =>
+  study["by size and kind of purchase (added after a review)"];
+
+// Every warning about this range. The page shows them and the copied text
+// carries them, so the purchase file never says more than the screen.
+export function warnings(medicine, quantity, fair, study, { pt, num }) {
+  const t = (en, br) => (pt ? br : en);
+  const percent = (share) => num(100 * share) + "%";
+  const real = bySize(study);
+  const found = [];
+  if (fair.clamped)
+    found.push(
+      t(
+        `Few purchases had ${unitCount(quantity, pt, num)}. The range is for ${unitCount(fair.used, pt, num)}, the nearest we can support.`,
+        `Quase ninguém comprou ${unitCount(quantity, pt, num)}. A faixa vale para ${unitCount(fair.used, pt, num)}, a quantidade mais próxima que os dados sustentam.`,
+      ),
+    );
+  if (thin(medicine))
+    found.push(
+      t(
+        `Thin evidence: only ${medicine.buyers} buyers. Look for other prices too.`,
+        `Poucos dados: só ${medicine.buyers} compradores. Procure também outros preços.`,
+      ),
+    );
+  const size = sizes.find(([limit]) => quantity < limit);
+  if (size)
+    found.push(
+      t(
+        `Small purchases: with ${size[2][0]}, ${percent(real[size[1]].above)} of real prices were above the range, not 25%. In direct purchases (no auction) under 500 units, ${percent(real["direct, under 500 units"].above)} were.`,
+        `Compra pequena: com ${size[2][1]}, ${percent(real[size[1]].above)} dos preços reais ficaram acima da faixa, e não 25%. Na dispensa de licitação com menos de 500 unidades, foram ${percent(real["direct, under 500 units"].above)}.`,
+      ),
+    );
+  if (medicine.ceiling && !ceilingHolds(medicine, fair))
+    found.push(
+      t(
+        "The middle price is above the highest legal ceiling we found. We may have missed a product. Check the exact product in the CMED list.",
+        "O preço mediano está acima do maior teto legal que encontramos. Pode faltar um produto na nossa busca. Confira o produto exato na lista da CMED.",
+      ),
+    );
+  found.push(
+    t(
+      `Estimates just below the middle price found no seller in ${percent(unsold(study, 0.75))} of cases. At 1.25 to 1.5 times the middle, ${percent(unsold(study, 1.25))}. An estimate made only from official price systems cannot be above their median (IN 65/2021, art. 6, § 6).`,
+      `Com valor estimado pouco abaixo da mediana, ${percent(unsold(study, 0.75))} dos itens ficaram desertos ou fracassados. Entre 1,25 e 1,5 vez a mediana, ${percent(unsold(study, 1.25))}. Valor estimado só com sistemas oficiais de preços não pode passar da mediana deles (IN 65/2021, art. 6º, § 6º).`,
+    ),
+  );
+  return found;
+}
+
+// The text for the purchase file. The quantity is the one the range is for.
+export function copied(medicine, quantity, region, data, study, say) {
+  const { pt, num, price, date } = say;
+  const t = (en, br) => (pt ? br : en);
+  const fair = range(medicine, quantity, data.regions[region] ?? 0);
+  const count = unitCount(fair.used, pt, num);
+  const where = regions[region]
+    ? t(
+        `, buyer in the ${regions[region][0]}`,
+        `, comprador da região ${regions[region][1]}`,
+      )
+    : "";
+  return [
+    `${medicine.name} (CATMAT ${medicine.code}), ${unitName(medicine.unit, pt)}.`,
+    t(
+      `For ${count}${where}, the middle price is ${price(fair.middle)} per unit. Half of the prices are between ${price(fair.low)} and ${price(fair.high)}.`,
+      `Para ${count}${where}, o preço mediano é ${price(fair.middle)} por unidade. Metade dos preços fica entre ${price(fair.low)} e ${price(fair.high)}.`,
+    ),
+    t(
+      `Based on ${num(medicine.purchases)} items bought by ${num(medicine.buyers)} public buyers, from ${date(data.from)} to ${date(data.to)}. The latest is from ${date(medicine.latest)}.`,
+      `Base: ${num(medicine.purchases)} itens comprados por ${num(medicine.buyers)} compradores públicos, de ${date(data.from)} a ${date(data.to)}. O mais recente é de ${date(medicine.latest)}.`,
+    ),
+    t("Warnings:", "Avisos:"),
+    ...warnings(medicine, quantity, fair, study, say),
+    t(
+      "The price is adjusted for quantity and region. Sources: Compras.gov.br and Banco de Preços em Saúde. Check the original records before you use it.",
+      "Preço ajustado por quantidade e região. Fontes: Compras.gov.br e Banco de Preços em Saúde. Confira os registros originais antes de usar.",
+    ),
+  ].join(" ");
 }
 
 // A tablet can cost four cents, so small prices need more digits.

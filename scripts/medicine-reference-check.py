@@ -1,7 +1,7 @@
 """Tries to prove the medicine price reference wrong. See research/medicine-reference.md.
 
     python3 scripts/medicine-reference-check.py          the tests on months the reference has not seen
-    python3 scripts/medicine-reference-check.py --hand   draws the 200 rows to read by hand
+    python3 scripts/medicine-reference-check.py --sample draws the 200 rows to read one by one
 
 Run scripts/medicine-reference.py first: it downloads the data. Needs numpy.
 Writes data/medicine-reference.json. Group figures only.
@@ -137,10 +137,10 @@ def expected(rows, months, count=1200):
         return dict(pool_.map(one, chosen)), len(pool)
 
 
-# ---------- by hand ----------
+# ---------- one by one ----------
 
-def hand(t, count=200, seed=20261231):
-    """Rows of the published reference to read by hand, with what the buyer typed."""
+def sample(t, count=200, seed=20261231):
+    """Rows of the published reference to read one by one, with what the buyer typed."""
     rows = np.flatnonzero(t.day > t.day.max() - m.YEAR)
     found, _, steps = m.reference(t, rows, m.FULL)
     used = sorted(int(i) for entry in found.values() for i in entry["rows"])
@@ -230,89 +230,148 @@ def spread(t):
             "upper over lower quarter": round(ratio(y), 3), "upper over lower quarter, adjusted": round(ratio(y - guesses["all together"]), 3)}
 
 
+def groups(t, rows, answers):
+    """Where real prices fall, by size and kind of purchase. A range that works has 25% above and 50% inside in every row."""
+    price, buyers, amount = t.logp[rows], t.buyer[rows], np.exp(t.logq[rows])
+    r = [t.rows[i] for i in rows]
+    direct, auction, court = (np.array([x[k] for x in r]) for k in ("direct", "auction", "court"))
+    level = np.array([x["level"] for x in r])
+    few = np.bincount(buyers)[buyers] <= 4
+    above, inside = price > answers[:, 2], (price >= answers[:, 0]) & (price <= answers[:, 2])
+    result = {}
+    for name, k in {
+        "all": amount > 0, "under 10 units": amount < 10, "10 to 99 units": (amount >= 10) & (amount < 100), "100 to 499 units": (amount >= 100) & (amount < 500),
+        "under 500 units": amount < 500, "500 to 9,999 units": (amount >= 500) & (amount < 10000), "10,000 units or more": amount >= 10000,
+        "auction": auction, "auction, under 500 units": auction & (amount < 500), "direct": direct, "direct, under 500 units": direct & (amount < 500),
+        "direct, 500 units or more": direct & (amount >= 500), "court order (BPS)": court, "buyers with 4 purchases or fewer in the test": few,
+        "cities, under 500 units": (level == "M") & (amount < 500),
+    }.items():
+        result[name] = {
+            "purchases": int(k.sum()), "buyers": len(set(buyers[k])), "above": round(float(above[k].mean()), 4),
+            "above range": redraw(buyers[k], lambda w, a=above[k]: (w * a).sum() / w.sum(), 500), "inside": round(float(inside[k].mean()), 4),
+            "typical price over the middle": round(float(np.exp(np.median((price - answers[:, 1])[k]))), 3),
+        }
+    return result
+
+
+def where_simple_wins(t, rows, ours, simple):
+    """Our reference against the plain median in parts of the test. Price bands use the plain median, known beforehand."""
+    level, band = np.array([t.rows[i]["level"] for i in rows]), np.exp(simple[:, 1])
+    result = {}
+    for name, k in {"cities": level == "M", "Compras.gov.br": t.source[rows] == "C", "BPS": t.source[rows] == "B", "under R$ 100": band < 100, "R$ 100 or more": band >= 100,
+                    "R$ 300 or more": band >= 300, "R$ 1,000 or more": band >= 1000}.items():
+        a, b = score(t, rows[k], ours[k], 1), score(t, rows[k], simple[k], 1)
+        gap = paired(t, rows[k], ours[k], simple[k], 500)
+        result[name] = {"purchases": a["purchases"], "reference": a["typical error"], "plain": b["typical error"], "plain less reference": gap["typical error range"],
+                        "loss, reference": a["loss"], "loss, plain": b["loss"], "loss, plain less reference": gap["loss range"]}
+    return result
+
+
 def money(t, rows, answers, draws=1000):
-    """What the purchases above their upper quarter would free at the middle price."""
+    """The value above the middle of prices over the range, and the value below the middle of prices under it. Both exist by design."""
     price, amount = np.exp(t.logp[rows]), np.exp(t.logq[rows])
     low, middle, high = np.exp(answers).T
     sane = np.abs(t.logp[rows] - answers[:, 1]) < np.log(10)
     value = price * amount * sane
-    over = (price > high) & sane
-    full, part = np.where(over, (price - middle) * amount, 0), np.where(over, (price - high) * amount, 0)
-    buyers = t.buyer[rows]
-    top = np.argsort(-full)[:10]
-    trimmed, rest = full.copy(), value.copy()
-    trimmed[top] = rest[top] = 0
-    solid = np.array([t.things[k][1] in ("COMPRIMIDO", "CAPSULA", "DRAGEA") for k in t.thing[rows]])
-    late = t.day[rows] >= date(2026, 10, 1).toordinal()
-    miss = t.logp[rows] - answers[:, 1]
-    mean = [np.bincount(buyers[h & sane], miss[h & sane], buyers.max() + 1) / np.maximum(np.bincount(buyers[h & sane], minlength=buyers.max() + 1), 1) for h in (~late, late)]
-    enough = np.minimum(*[np.bincount(buyers[h & sane], minlength=buyers.max() + 1) for h in (~late, late)]) >= 10
-    other = np.where(late, mean[0][buyers], mean[1][buyers])
-    level = np.array([t.rows[i]["level"] for i in rows])
-    share = lambda x, v=value: round(float(x.sum() / v.sum()), 4)
-    drawn = np.random.default_rng(2)
-    pair = np.column_stack([mean[0][enough], mean[1][enough]])
-    again = [np.corrcoef(pair[drawn.integers(0, len(pair), len(pair))].T)[0, 1] for _ in range(1000)]
-    return {
-        "value awarded, R$": round(float(value.sum())), "left out as likely unit errors": int((~sane).sum()), "purchases above": int(over.sum()),
-        "freed at the middle price, R$": round(float(full.sum())), "share": share(full), "share range": redraw(buyers, lambda w: (w * full).sum() / (w * value).sum(), draws),
-        "share, only down to the upper quarter": share(part), "its range": redraw(buyers, lambda w: (w * part).sum() / (w * value).sum(), draws),
-        "share without the ten largest": round(float(trimmed.sum() / rest.sum()), 4),
-        "by level": {k: {"share": round(float(full[level == k].sum() / value[level == k].sum()), 4), "value": round(float(value[level == k].sum()))} for k in "MEF"},
-        "extra tablets and capsules": round(float((full / middle)[solid].sum())), "their freed value, R$": round(float(full[solid].sum())),
-        "tablets and capsules awarded": round(float((amount * sane)[solid].sum())),
-        "extra as a share of them": redraw(buyers, lambda w: (w * full / middle)[solid].sum() / (w * amount * sane)[solid].sum(), draws),
-        "buyers in both halves": int(enough.sum()), "repeats, correlation": round(float(np.corrcoef(pair.T)[0, 1]), 3), "repeats range": [round(float(v), 3) for v in np.quantile(again, [0.025, 0.975])],
-        "share of the freed value from buyers above the middle in the other half": round(float(full[enough[buyers] & (other > 0)].sum() / full[enough[buyers]].sum()), 4),
-    }
+    over = np.where((price > high) & sane, (price - middle) * amount, 0)
+    under = np.where((price < low) & sane, (middle - price) * amount, 0)
+    buyers, level = t.buyer[rows], np.array([t.rows[i]["level"] for i in rows])
+    share = lambda x: {"share": round(float(x.sum() / value.sum()), 4), "range": redraw(buyers, lambda w: (w * x).sum() / (w * value).sum(), draws),
+                       "by level": {k: round(float(x[level == k].sum() / value[level == k].sum()), 4) for k in "MEF"},
+                       "ten largest, share of it": round(float(np.sort(x)[-10:].sum() / x.sum()), 4)}
+    return {"value awarded, R$": round(float(value.sum())), "left out as likely unit errors": int((~sane).sum()), "prices above the range": share(over), "prices below the range": share(under)}
 
 
-def outcomes(t, items):
-    """Buyer's estimate against our reference, and what happened to the item."""
+def above_ceiling(t, rows, today):
+    """Medicines whose middle price is above the highest ceiling we found, and what could explain it."""
+    recent = np.flatnonzero(t.day > today.toordinal() - m.YEAR)
+    found, _, _ = m.reference(t, recent, m.FULL)
+    names = {t.things[k]: t.rows[entry["rows"][0]]["name"] for k, entry in found.items()}
+    reported = [r for r in rows if r["source"] == "B"]
+    ours, wide, factory = (m.ceilings(names, reported, **how) for how in ({}, {"unsold": True}, {"cap": False}))
+    count, high = Counter(), []
+    for k, entry in found.items():
+        thing = t.things[k]
+        if thing not in ours:
+            continue
+        count["medicines with a ceiling"] += 1
+        prices = t.logp[entry["rows"]]
+        count["purchases with a ceiling"] += len(prices)
+        count["purchases above the highest ceiling"] += int((prices > np.log(ours[thing][1])).sum())
+        middle = np.exp(entry["quartiles"][1] + entry["slope"] * np.median(t.logq[entry["rows"]]))
+        if middle > ours[thing][1]:
+            count["medicines with the middle price above it"] += 1
+            kind = "explained by a product listed as not sold" if middle <= wide[thing][1] else "between the government price and the factory price" if middle <= factory[thing][1] else "above both"
+            count[kind] += 1
+            count["above both, by 10% or less"] += kind == "above both" and middle <= 1.1 * max(factory[thing][1], ours[thing][1])
+    return {k: int(n) for k, n in count.items()}
+
+
+def cases_of(t, items):
+    """Items with an open estimate and an outcome. Many replies have no catalog code: there we go by the text of the item.
+    A text stands for a code when at least 90% of the items with that text and a known code have it."""
     place = {k: i for i, k in enumerate(t.things)}
-    final = {}
-    status = Counter()
+    award = {r["id"]: r["thing"][0] for r in t.rows if r["source"] == "C"}
+    known = {r["purchase"]: i for i, r in enumerate(t.rows) if r["source"] == "C"}
+    short = lambda text: m.re.sub(r"[^A-Z0-9%,/+]", "", m.plain(text))
+    final, why = {}, Counter()
     for code, rows in items.items():
+        coded = [r for r in rows if r["codItemCatalogo"]]
+        why["no reply" if not rows else "no catalog code on any item" if not coded else "every estimate secret" if all(r["orcamentoSigiloso"] for r in coded) else "with codes and open estimates"] += 1
         for r in rows:
             old = final.get(r["idCompraItem"])
             if not old or old[1]["situacaoCompraItemNome"] == "Em andamento":
                 final[r["idCompraItem"]] = (code, r)
+    meaning = defaultdict(Counter)
+    for _, r in final.values():
+        code = award.get(r["idCompraItem"]) or r["codItemCatalogo"]
+        if code:
+            meaning[short(r["descricaoResumida"])][int(code)] += 1
     cases = []
     for code, r in final.values():
-        state = r["situacaoCompraItemNome"]
-        if state not in ("Homologado", "Deserto", "Fracassado") or not r["codItemCatalogo"]:
+        state, item, way = r["situacaoCompraItemNome"], r["codItemCatalogo"], "code"
+        if state not in ("Homologado", "Deserto", "Fracassado") or r["orcamentoSigiloso"] or not (r["valorUnitarioEstimado"] or 0) > 0 or not (r["quantidade"] or 0) > 0:
             continue
+        if not item:
+            way, said = "text", meaning[short(r["descricaoResumida"])]
+            if not said or said.most_common(1)[0][1] < 0.9 * sum(said.values()):
+                continue
+            item = said.most_common(1)[0][0]
         text = m.plain(r["unidadeMedida"])
         size = m.re.fullmatch(r"(.+?) ([\d.,]+) (\S+)", text)
         unit = m.unit_of(size.group(1), float(size.group(2).replace(",", ".")), size.group(3)) if size else m.unit_of(text, 0, None)
-        thing = place.get((int(r["codItemCatalogo"]), unit))
-        status["items with a code"] += 1
-        if thing is None or r["orcamentoSigiloso"] or not (r["valorUnitarioEstimado"] or 0) > 0 or not (r["quantidade"] or 0) > 0:
-            continue
-        cases.append((thing, date.fromisoformat(r["dataInclusaoPncp"][:10]), np.log(r["valorUnitarioEstimado"]), np.log(r["quantidade"]), state,
-                      np.log(r["valorUnitarioResultado"]) if (r["valorUnitarioResultado"] or 0) > 0 else np.nan, code))
-    region = {r["purchase"]: t.region[i] for i, r in enumerate(t.rows) if r["source"] == "C"}
+        thing = place.get((int(item), unit))
+        if thing is not None:
+            cases.append({"thing": thing, "day": date.fromisoformat(r["dataInclusaoPncp"][:10]), "guess": np.log(r["valorUnitarioEstimado"]), "logq": np.log(r["quantidade"]), "state": state,
+                          "paid": np.log(r["valorUnitarioResultado"]) if (r["valorUnitarioResultado"] or 0) > 0 else np.nan, "purchase": code, "way": way,
+                          "buyer": t.buyer[known[code]], "region": t.region[known[code]], "place": known[code]})
+    return cases, dict(why)
+
+
+def no_seller(t, cases):
+    """Whether the item found a seller, by the buyer's estimate over our reference."""
     lines = []
-    for month in sorted({c[1].replace(day=1) for c in cases if c[1] >= date(2026, 1, 1)}):
+    for month in sorted({c["day"].replace(day=1) for c in cases if c["day"] >= date(2026, 1, 1)}):
         start = month.toordinal()
         known = np.flatnonzero((t.day >= start - m.YEAR) & (t.day < start) & (t.seen <= start))
         found, _, steps = m.reference(t, known, m.FULL)
-        for thing, day, guess, logq, state, paid, code in cases:
-            if day.replace(day=1) == month and thing in found:
-                middle = m.read(found[thing], steps, logq, region[code])[1]
-                lines.append((guess - middle, state != "Homologado", paid - middle, code))
-    ratio = np.array([x[0] for x in lines])
-    unsold = np.array([x[1] for x in lines])
-    paid = np.array([x[2] for x in lines])
-    code = np.unique([x[3] for x in lines], return_inverse=True)[1]
+        for c in cases:
+            if c["day"].replace(day=1) == month and c["thing"] in found:
+                middle = m.read(found[c["thing"]], steps, c["logq"], c["region"])[1]
+                lines.append((c["guess"] - middle, c["state"], c["paid"] - middle, c["purchase"], c["buyer"], t.rows[c["place"]]["level"]))
+    ratio, state, paid, code, buyer, level = (np.array(x) for x in zip(*lines))
+    unsold = state != "Homologado"
+    code = np.unique(code, return_inverse=True)[1]
     sane = np.abs(ratio) < np.log(10)
+    between = lambda a, b: sane & (np.exp(ratio) >= a) & (np.exp(ratio) < b)
     edges = [0, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 10]
     table = []
     for a, b in zip(edges, edges[1:]):
-        pick = sane & (np.exp(ratio) >= a) & (np.exp(ratio) < b)
+        pick = between(a, b)
         sold = pick & ~unsold & np.isfinite(paid)
         table.append({"estimate over reference": [a, b], "items": int(pick.sum()), "unsold": round(float(unsold[pick].mean()), 4),
                       "unsold range": redraw(code[pick], lambda w, u=unsold[pick]: (w * u).sum() / w.sum(), 500), "paid over reference, median": round(float(np.exp(np.median(paid[sold]))), 3)})
+
     def inside(first, second):
         """Unsold share of the first group less the second, inside one purchase: the terms, the place and the buyer are equal."""
         gaps, weights = [], []
@@ -324,24 +383,51 @@ def outcomes(t, items):
         gaps, weights = np.array(gaps), np.array(weights)
         return {"gap": round(float((gaps * weights).sum() / weights.sum()), 4), "range": redraw(np.arange(len(gaps)), lambda w: (w * gaps * weights).sum() / (w * weights).sum()), "purchases": len(gaps)}
 
-    between = lambda a, b: sane & (np.exp(ratio) >= a) & (np.exp(ratio) < b)
     sold = sane & ~unsold & np.isfinite(paid) & (np.abs(paid) < np.log(10))
-    own, ours = np.abs(paid - ratio)[sold], np.abs(paid)[sold]
+    typical = lambda x, k: round(float(np.exp(np.median(np.abs(x[k]))) - 1), 4)
     return {
-        "purchases": len(items), "items compared": int(sane.sum()), "unsold": round(float(unsold[sane].mean()), 4), "by estimate": table,
+        "purchases": len(set(code[sane])), "buyers": len(set(buyer[sane])), "items": int(sane.sum()), "unsold": round(float(unsold[sane].mean()), 4),
+        "bids came but failed, share of the unsold": round(float((state[sane & unsold] == "Fracassado").mean()), 4), "by estimate": table,
         "same purchase, estimate under 0.75 against 0.75 to 1.5": inside(between(0, 0.75), between(0.75, 1.5)),
         "same purchase, estimate 0.75 to 1.25 against 1.25 to 2 (added after the first run)": inside(between(0.75, 1.25), between(1.25, 2)),
-        "sold items": int(sold.sum()), "estimate over reference, median": round(float(np.exp(np.median(ratio[sane]))), 3),
-        "typical error of the buyer's estimate": round(float(np.exp(np.median(own)) - 1), 4), "typical error of the reference": round(float(np.exp(np.median(ours)) - 1), 4),
-        "reference closer than the estimate": round(float((ours < own).mean()), 4), "closer range": redraw(code[sold], lambda w: (w * (ours < own)).sum() / w.sum()),
+        "sold items, typical error": {name: {"items": int(k.sum()), "estimate": typical(paid - ratio, k), "reference": typical(paid, k)}
+                                      for name, k in {"all": sold, "cities": sold & (level == "M"), "states": sold & (level == "E"), "federal": sold & (level == "F")}.items()},
     }
+
+
+def estimate_of_sold(t, items, rows, answers, simple):
+    """The buyer's estimate and our middle price against the price paid, on sold items joined by record number."""
+    place = {t.rows[i]["id"]: n for n, i in enumerate(rows) if t.rows[i]["source"] == "C"}
+    lines = {}
+    for replies in items.values():
+        for r in replies:
+            if r["idCompraItem"] in place and not r["orcamentoSigiloso"] and (r["valorUnitarioEstimado"] or 0) > 0:
+                lines.setdefault(place[r["idCompraItem"]], np.log(r["valorUnitarioEstimado"]))
+    at, guess = np.array(list(lines)), np.array(list(lines.values()))
+    paid, ours, plain = t.logp[rows[at]], answers[at, 1], simple[at, 1]
+    keep = (np.abs(guess - ours) < np.log(10)) & (np.abs(paid - ours) < np.log(10))
+    purchase = np.unique([t.rows[i]["purchase"] for i in rows[at]], return_inverse=True)[1]
+    level = np.array([t.rows[i]["level"] for i in rows[at]])
+    # One usual discount for all estimates, learned on the other purchases.
+    fold = np.random.default_rng(0).permutation(purchase.max() + 1)[purchase] % 5
+    lower = np.zeros(len(at))
+    for f in range(5):
+        lower[fold == f] = np.median((paid - guess)[keep & (fold != f)])
+    typical = lambda x, w: np.exp(weighted_median(np.abs(x), w)) - 1
+    result = {}
+    for name, k in {"all": keep, "cities": keep & (level == "M"), "states": keep & (level == "E"), "federal": keep & (level == "F")}.items():
+        entry = {"items": int(k.sum()), "purchases": len(set(purchase[k])), "buyers": len(set(t.buyer[rows[at]][k])), "paid at or below the estimate": round(float((paid[k] <= guess[k] + 1e-9).mean()), 4)}
+        for who, miss in {"estimate": paid - guess, "estimate less a usual discount": paid - guess - lower, "reference": paid - ours, "plain median": paid - plain}.items():
+            entry[who] = {"typical error": round(float(typical(miss[k], np.ones(k.sum()))), 4), "range": redraw(purchase[k], lambda w, x=miss[k]: typical(x, w), 500)}
+        result[name] = entry
+    return result
 
 
 def main():
     rows, read = m.purchases()
     t = m.Table(rows)
-    if "--hand" in sys.argv:
-        for row in hand(t):
+    if "--sample" in sys.argv:
+        for row in sample(t):
             print(json.dumps(row, ensure_ascii=False))
         return
     result = {"about": "Tests of the medicine price reference. See research/medicine-reference.md.", "checked": str(date.today())}
@@ -351,12 +437,13 @@ def main():
         print(name, json.dumps(value, ensure_ascii=False), flush=True)
 
     page = json.loads((m.ROOT / "public" / "medicine-prices.json").read_text())
-    keep("published", {"medicines": len(page["medicines"])} | {k: page[k] for k in ("purchases", "buyers", "from", "to")})
+    keep("published", {"medicines": len(page["medicines"]), "catalog codes": len({r[0] for r in page["medicines"]}), "under 10 buyers": sum(r[7] < 10 for r in page["medicines"])} | {k: page[k] for k in ("purchases", "buyers", "from", "to")})
     keep("rows", read)
     with open(m.ROOT / "data" / "medicine-reference-check.csv") as file:
-        verdicts = Counter(r["verdict"] for r in csv.DictReader(file))
+        read_rows = list(csv.DictReader(file))
+    verdicts = Counter(r["verdict"] for r in read_rows)
     total = sum(verdicts.values())
-    keep("read by hand", dict(verdicts) | {"wrong, range": wilson(verdicts["wrong"], total), "wrong or cannot tell, range": wilson(verdicts["wrong"] + verdicts["cannot tell"], total)})
+    keep("read one by one", dict(verdicts) | {"right, but the text only repeats the catalog or says nothing of the medicine": sum(r["verdict"] == "right" and r["buyer text adds"] == "no" for r in read_rows)} | {"wrong, range": wilson(verdicts["wrong"], total), "wrong or cannot tell, range": wilson(verdicts["wrong"] + verdicts["cannot tell"], total)})
     keep("registrations", registrations(rows))
     keep("spread", spread(t))
     keep("choice on January to June 2026, loss", {
@@ -376,9 +463,21 @@ def main():
     same = np.isin(chosen, old)
     tests["BPS alone"], tests["reference, same purchases as BPS"] = score(t, old, other), score(t, chosen[same], answers[same])
     keep("test on July to December 2026", tests)
-    keep("money", money(t, chosen, answers))
+    keep("purchases are items", {"items in the test": len(chosen), "purchases they come from": len({(t.rows[i]["source"], t.rows[i]["buyer"], t.rows[i]["purchase"]) for i in chosen})})
+    keep("by size and kind of purchase (added after a review)", groups(t, chosen, answers))
+    keep("reference and plain median, by part (added after a review)", where_simple_wins(t, chosen, answers, simple))
+    first, early, _ = replay(t, CHOOSE, m.FULL)
+    keep("the same on January to June 2026", where_simple_wins(t, first, early, replay(t, CHOOSE, m.PLAIN)[1]))
+    keep("value above and below", money(t, chosen, answers))
+    keep("above the ceiling", above_ceiling(t, rows, date.fromisoformat(page["to"])))
     items, pool = expected(rows, TEST)
-    keep("estimates", {"purchases to draw from": pool} | outcomes(t, items))
+    cases, why = cases_of(t, items)
+    keep("no seller", {
+        "purchases to draw from": pool, "purchases drawn": len(items), "what the replies had": why,
+        "first sample, items with a catalog code": no_seller(t, [c for c in cases if c["way"] == "code"]),
+        "other purchases, items matched by text (added after a review)": no_seller(t, [c for c in cases if c["way"] == "text"]),
+    })
+    keep("estimate against the price paid (larger sample, added after a review)", estimate_of_sold(t, items, chosen, answers, simple))
     OUT.write_text(json.dumps(result, ensure_ascii=False, indent=1) + "\n")
 
 

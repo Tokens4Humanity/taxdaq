@@ -2,7 +2,7 @@
 
 Verified on 29 December 2026. This is a first test for [Tokens4Humanity Discussion #10](https://github.com/orgs/Tokens4Humanity/discussions/10): a **retrospective comparison of municipal medicine awards against a benchmark frozen at bid close**, while keeping a price-registration ceiling distinct from actual cash leaving the public budget. `data/procurement-prices.json` holds all seven non-court-order competitive awards for **simvastatin 20 mg** (_Sinvastatina 20 mg_) published on Brazil's federal procurement portal ([PNCP](https://pncp.gov.br/)) across the seven Grande ABC municipalities in São Paulo (2025–2026). No public page uses this file yet, because one medicine in one metropolitan region cannot establish a city-wide or national overpayment rate.
 
-The [national reference](medicine-reference.md) extends this test to 2,681 medicines with Compras.gov.br and the Banco de Preços em Saúde.
+The [national reference](medicine-reference.md) extends this test to 2,681 pairs of medicine and package with Compras.gov.br and the Banco de Preços em Saúde.
 
 ## What the retrospective comparison asks
 

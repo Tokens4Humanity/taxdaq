@@ -2,6 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
+  bySize,
+  ceilingHolds,
+  copied,
   digits,
   enoughBuyers,
   place,
@@ -11,12 +14,22 @@ import {
   regions,
   search,
   thin,
+  unitCount,
   unitName,
+  warnings,
 } from "../src/medicine-prices.js";
 
 const raw = readFileSync("public/medicine-prices.json", "utf8");
 const data = JSON.parse(raw);
 const list = read(data);
+const study = JSON.parse(readFileSync("data/medicine-reference.json", "utf8"));
+const speak = (pt) => ({
+  pt,
+  num: (v, d = 0) =>
+    v.toLocaleString(pt ? "pt-BR" : "en-US", { maximumFractionDigits: d }),
+  price: (v) => "R$" + v.toFixed(digits(v)),
+  date: (v) => v,
+});
 const find = (id) => list.find((m) => m.id === id);
 
 test("every medicine has enough buyers, ordered quartiles and dates inside the window", () => {
@@ -58,6 +71,7 @@ test("search works with English and Portuguese names, accents and glued strength
   assert.match(first("vitamin c"), /^Ácido ascórbico/);
   assert.deepEqual(search(list, "  "), []);
   assert.deepEqual(search(list, "xyzzy"), []);
+  assert.deepEqual(search(list, "Kadcyla"), []);
 });
 
 test("a strength must match in full: 5 mg never finds 50 mg", () => {
@@ -97,6 +111,97 @@ test("a typed price is placed without a verdict on anybody", () => {
   assert.equal(place(null, fair), null);
 });
 
+test("no ceiling verdict when normal prices are above the ceiling", () => {
+  const above = list.filter(
+    (m) => m.ceiling && !ceilingHolds(m, range(m, m.usual)),
+  );
+  assert.equal(
+    above.length,
+    study["above the ceiling"]["medicines with the middle price above it"],
+  );
+  for (const m of above)
+    for (const quantity of [1, m.usual, 1e6]) {
+      const fair = range(m, quantity);
+      assert.equal(ceilingHolds(m, fair), false, m.id);
+      assert.equal(
+        place(fair.middle, fair, ceilingHolds(m, fair) && m.ceiling),
+        "inside",
+      );
+      assert.match(
+        warnings(m, quantity, fair, study, speak(false)).join(" "),
+        /above the highest legal ceiling we found. We may have missed/,
+      );
+    }
+  // A normal price never gets the ceiling message, in any medicine.
+  for (const m of list) {
+    const fair = range(m, m.usual);
+    assert.equal(
+      place(fair.middle, fair, ceilingHolds(m, fair) && m.ceiling),
+      "inside",
+      m.id,
+    );
+  }
+  const losartan = find("268856-comprimido");
+  const fair = range(losartan, 1000);
+  assert.equal(ceilingHolds(losartan, fair), true);
+  assert.equal(ceilingHolds({ ...losartan, ceiling: 0 }, fair), false);
+});
+
+test("the copied text uses the quantity of the range and carries every warning", () => {
+  const thinOne = list.find(thin);
+  const strange = list.find(
+    (m) => m.ceiling && !ceilingHolds(m, range(m, m.usual)),
+  );
+  for (const pt of [false, true])
+    for (const m of [find("268856-comprimido"), thinOne, strange])
+      for (const quantity of [1, 20, 300, 5000, 1e9])
+        for (const region of ["any", "N"]) {
+          const say = speak(pt);
+          const text = copied(m, quantity, region, data, study, say);
+          const fair = range(m, quantity, data.regions[region] ?? 0);
+          const notes = warnings(m, quantity, fair, study, say);
+          for (const note of notes) assert.ok(text.includes(note), note);
+          const start = pt ? "Para " : "For ";
+          assert.ok(text.includes(start + unitCount(fair.used, pt, say.num)));
+          if (fair.clamped)
+            assert.ok(!text.includes(start + unitCount(quantity, pt, say.num)));
+          assert.ok(text.includes(say.price(fair.middle)));
+          assert.equal(text.includes(pt ? "Norte" : "North"), region === "N");
+          assert.match(text, pt ? /desertos ou fracassados/ : /no seller/);
+        }
+  const text = copied(thinOne, 20, "any", data, study, speak(false));
+  assert.match(text, new RegExp(`only ${thinOne.buyers} buyers`));
+});
+
+test("small quantities get the share of real prices above the range", () => {
+  const m = find("268856-comprimido");
+  const note = (quantity, pt = false) =>
+    warnings(m, quantity, range(m, quantity), study, speak(pt)).join(" ");
+  const real = bySize(study);
+  const share = (name) => Math.round(100 * real[name].above) + "%";
+  assert.match(
+    note(9),
+    new RegExp(`under 10 units, ${share("under 10 units")}`),
+  );
+  assert.match(
+    note(10),
+    new RegExp(`10 to 99 units, ${share("10 to 99 units")}`),
+  );
+  assert.match(
+    note(499, true),
+    new RegExp(`100 a 499 unidades, ${share("100 to 499 units")}`),
+  );
+  assert.match(
+    note(20),
+    new RegExp(`500 units, ${share("direct, under 500 units")}`),
+  );
+  assert.doesNotMatch(note(500), /Small purchases/);
+  const num = String;
+  assert.equal(unitCount(1, true, num), "1 unidade");
+  assert.equal(unitCount(2, true, num), "2 unidades");
+  assert.equal(unitCount(1, false, num), "1 unit");
+});
+
 test("thin evidence, small prices and units read well", () => {
   assert.equal(thin({ buyers: enoughBuyers - 1 }), true);
   assert.equal(thin({ buyers: enoughBuyers }), false);
@@ -110,18 +215,21 @@ test("thin evidence, small prices and units read well", () => {
 });
 
 test("the figures quoted on the page hold together", () => {
-  const study = JSON.parse(
-    readFileSync("data/medicine-reference.json", "utf8"),
-  );
   const tests = study["test on July to December 2026"];
   assert.ok(tests.reference.loss < tests["plain median"].loss);
   assert.ok(
     tests.reference["typical error"] * 10 <
       tests["another medicine (placebo)"]["typical error"],
   );
-  const { money } = study;
-  assert.ok(money["share range"][0] < money.share);
-  assert.ok(money.share < money["share range"][1]);
+  const sum = study["value above and below"];
+  assert.ok(
+    sum["prices below the range"].share > sum["prices above the range"].share,
+  );
+  const market = study["no seller"];
+  assert.ok(
+    market["other purchases, items matched by text (added after a review)"]
+      .purchases < market["purchases drawn"],
+  );
   const rows = readFileSync("data/medicine-reference-check.csv", "utf8")
     .trim()
     .split("\n")
@@ -129,6 +237,6 @@ test("the figures quoted on the page hold together", () => {
   assert.equal(rows.length, 200);
   assert.equal(
     rows.filter((r) => r.includes(",wrong,")).length,
-    study["read by hand"].wrong,
+    study["read one by one"].wrong,
   );
 });

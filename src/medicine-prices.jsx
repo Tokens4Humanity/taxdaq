@@ -3,6 +3,9 @@ import { Check, Copy, Download, Search } from "lucide-react";
 import { parseEnglishAmount, parseReal, useLocale } from "./locale.js";
 import { External, Note, Select, SourceList } from "./common.jsx";
 import {
+  bySize,
+  ceilingHolds,
+  copied,
   digits,
   enoughBuyers,
   place,
@@ -12,8 +15,10 @@ import {
   regions,
   rowsLink,
   search,
-  thin,
+  unitCount,
   unitName,
+  unsold,
+  warnings,
 } from "./medicine-prices.js";
 import study from "../data/medicine-reference.json" with { type: "json" };
 
@@ -63,6 +68,7 @@ function Tool() {
   const [amount, setAmount] = useState("");
   const [region, setRegion] = useState("any");
   const [paid, setPaid] = useState("");
+  const [text, setText] = useState("");
 
   function load() {
     setFailed(false);
@@ -94,6 +100,11 @@ function Tool() {
   }
 
   const medicine = data?.list.find((m) => m.id === id);
+  const found = useMemo(
+    () => (data && text ? search(data.list, text) : []),
+    [data, text],
+  );
+  const nothing = data && text.trim() && !found.length;
   const quantity = parse(amount);
   useEffect(() => {
     if (!medicine || !(quantity > 0)) return;
@@ -109,9 +120,9 @@ function Tool() {
     <section className="med-tool" aria-label={t("Price finder", "Consulta")}>
       <div className="panel med-ask">
         <Finder
-          list={data?.list}
-          medicine={medicine}
+          {...{ medicine, text, setText, found }}
           choose={(m) => {
+            setText("");
             setId(m.id);
             setAmount(num(typical(m)));
             setPaid("");
@@ -164,6 +175,13 @@ function Tool() {
               {t("Try again", "Tentar de novo")}
             </button>
           </p>
+        ) : nothing ? (
+          <p className="med-none">
+            {t(
+              `We have no range for “${text.trim()}”. Search by the active substance, not the brand. If fewer than 5 public buyers bought it in 12 months, we give no range.`,
+              `Não temos faixa para “${text.trim()}”. Busque pelo princípio ativo, não pela marca. Se menos de 5 compradores públicos compraram em 12 meses, não mostramos faixa.`,
+            )}
+          </p>
         ) : !medicine ? (
           <p>{t("Loading prices…", "Carregando os preços…")}</p>
         ) : !(quantity > 0) ? (
@@ -179,14 +197,9 @@ function Tool() {
   );
 }
 
-function Finder({ list, medicine, choose }) {
+function Finder({ medicine, text, setText, found, choose }) {
   const { t, pt, num } = useText();
   const id = useId();
-  const [text, setText] = useState("");
-  const found = useMemo(
-    () => (list && text ? search(list, text) : []),
-    [list, text],
-  );
   return (
     <div className="med-finder">
       <label htmlFor={id}>{t("Medicine", "Remédio")}</label>
@@ -202,21 +215,15 @@ function Finder({ list, medicine, choose }) {
           onKeyDown={(e) => {
             if (e.key === "Enter" && found.length) {
               choose(found[0]);
-              setText("");
             }
           }}
         />
       </div>
-      {text ? (
+      {text.trim() ? (
         <ul className="med-found">
           {found.map((m) => (
             <li key={m.id}>
-              <button
-                onClick={() => {
-                  choose(m);
-                  setText("");
-                }}
-              >
+              <button onClick={() => choose(m)}>
                 <span lang="pt-BR">{m.name}</span>
                 <small>
                   {unitName(m.unit, pt)} · {num(m.buyers)}{" "}
@@ -225,14 +232,6 @@ function Finder({ list, medicine, choose }) {
               </button>
             </li>
           ))}
-          {list && !found.length && (
-            <li className="med-none">
-              {t(
-                "Not found. Try only the first word, in Portuguese. If fewer than 5 public buyers bought it in 12 months, we give no range.",
-                "Não encontramos. Tente só a primeira palavra. Se menos de 5 compradores públicos compraram em 12 meses, não mostramos faixa.",
-              )}
-            </li>
-          )}
         </ul>
       ) : (
         medicine && (
@@ -249,31 +248,18 @@ function Finder({ list, medicine, choose }) {
 }
 
 function Result({ data, medicine, quantity, region, paid }) {
-  const { t, pt, num, price, date, money } = useText();
-  const [copied, setCopied] = useState(false);
+  const say = useText();
+  const { t, pt, num, price, date, money } = say;
+  const [done, setDone] = useState(false);
   const fair = range(medicine, quantity, data.regions[region] ?? 0);
   const unit = unitName(medicine.unit, pt);
   const { ceiling } = medicine;
-  const where = place(paid, fair, ceiling);
-  const summary = [
-    `${medicine.name} (CATMAT ${medicine.code}), ${unit}.`,
-    t(
-      `For ${num(quantity)} units, the middle price is ${price(fair.middle)}. Half of the prices are between ${price(fair.low)} and ${price(fair.high)}.`,
-      `Para ${num(quantity)} unidades, o preço mediano é ${price(fair.middle)}. Metade dos preços fica entre ${price(fair.low)} e ${price(fair.high)}.`,
-    ),
-    t(
-      `Based on ${num(medicine.purchases)} public purchases by ${num(medicine.buyers)} buyers, from ${date(data.from)} to ${date(data.to)}. The latest is from ${date(medicine.latest)}.`,
-      `Base: ${num(medicine.purchases)} compras públicas de ${num(medicine.buyers)} compradores, de ${date(data.from)} a ${date(data.to)}. A mais recente é de ${date(medicine.latest)}.`,
-    ),
-    t(
-      "The price is adjusted for quantity and region. Sources: Compras.gov.br and Banco de Preços em Saúde. Check the original records before you use it.",
-      "Preço ajustado por quantidade e região. Fontes: Compras.gov.br e Banco de Preços em Saúde. Confira os registros originais antes de usar.",
-    ),
-  ].join(" ");
+  const where = place(paid, fair, ceilingHolds(medicine, fair) && ceiling);
   async function copy() {
-    await navigator.clipboard.writeText(summary + " " + location.href);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
+    const text = copied(medicine, quantity, region, data, study, say);
+    await navigator.clipboard.writeText(text + " " + location.href);
+    setDone(true);
+    setTimeout(() => setDone(false), 2500);
   }
   const verdict = {
     unit: t(
@@ -281,12 +267,12 @@ function Result({ data, medicine, quantity, region, paid }) {
       "Está mais de dez vezes longe do preço mediano. Primeiro confira a unidade: pode ser o preço da caixa.",
     ),
     ceiling: t(
-      "This is above the highest legal ceiling we found. Check the ceiling of the exact product in the CMED list.",
-      "Está acima do maior teto legal que encontramos. Confira na lista da CMED o teto do produto exato.",
+      "This is above the highest legal ceiling we found. This can be a missed product; it is not proof. Check the exact product in the CMED list.",
+      "Está acima do maior teto legal que encontramos. Pode ser um produto que não achamos; não é prova. Confira o produto exato na lista da CMED.",
     ),
     above: t(
-      "This is above the range. There can be good reasons: urgency, a far town, a shortage. The purchase file should tell.",
-      "Está acima da faixa. Pode haver boas razões: urgência, cidade distante, falta do produto. O processo da compra deve explicar.",
+      "This is above the range. There can be good reasons: a small or direct purchase, urgency, a far town, a shortage. The purchase file should tell.",
+      "Está acima da faixa. Pode haver boas razões: compra pequena ou sem licitação, urgência, cidade distante, falta do produto. O processo da compra deve explicar.",
     ),
     inside: t("This is inside the range.", "Está dentro da faixa."),
     below: t(
@@ -305,35 +291,27 @@ function Result({ data, medicine, quantity, region, paid }) {
       <Bar {...{ fair, paid, where }} />
       <p>
         {t(
-          `The middle price for ${num(quantity)} units is `,
-          `O preço mediano para ${num(quantity)} unidades é `,
+          `The middle price for ${unitCount(fair.used, pt, num)} is `,
+          `O preço mediano para ${unitCount(fair.used, pt, num)} é `,
         )}
         <b>{price(fair.middle)}</b>
-        {t(
-          ` per ${unit}, or ${money(fair.middle * quantity, "BRL")} in total.`,
-          ` por ${unit}, ou ${money(fair.middle * quantity, "BRL")} no total.`,
-        )}
+        {t(` per ${unit}`, ` por ${unit}`)}
+        {!fair.clamped &&
+          t(
+            `, or ${money(fair.middle * quantity, "BRL")} in total`,
+            `, ou ${money(fair.middle * quantity, "BRL")} no total`,
+          )}
+        .
       </p>
       {verdict && <p className="med-verdict">{verdict}</p>}
-      {fair.clamped && (
-        <p className="med-warn">
-          {t(
-            `Few purchases had this quantity. The range is for ${num(fair.used)} units, the nearest we can support.`,
-            `Quase ninguém comprou essa quantidade. A faixa vale para ${num(fair.used)} unidades, a mais próxima que os dados sustentam.`,
-          )}
+      {warnings(medicine, quantity, fair, study, say).map((text) => (
+        <p className="med-warn" key={text}>
+          {text}
         </p>
-      )}
-      {thin(medicine) && (
-        <p className="med-warn">
-          {t(
-            `Thin evidence: only ${medicine.buyers} buyers. Look for other prices too.`,
-            `Poucos dados: só ${medicine.buyers} compradores. Procure também outros preços.`,
-          )}
-        </p>
-      )}
+      ))}
       <dl className="med-facts">
         <div>
-          <dt>{t("Purchases", "Compras")}</dt>
+          <dt>{t("Items bought", "Itens comprados")}</dt>
           <dd>
             {num(medicine.purchases)}{" "}
             <small>
@@ -374,16 +352,24 @@ function Result({ data, medicine, quantity, region, paid }) {
       </dl>
       <div className="med-actions">
         <button className="cta" onClick={copy}>
-          {copied ? <Check size={16} /> : <Copy size={16} />}
-          {copied
+          {done ? <Check size={16} /> : <Copy size={16} />}
+          {done
             ? t("Copied", "Copiado")
             : t("Copy for the purchase file", "Copiar para o processo")}
         </button>
         <a className="cta" href={rowsLink(medicine.code)}>
           <Download size={16} />
-          {t("Original rows (CSV)", "Registros originais (CSV)")}
+          {t("Compras.gov.br rows (CSV)", "Itens do Compras.gov.br (CSV)")}
         </a>
       </div>
+      <p>
+        <small>
+          {t(
+            "The CSV comes from the government. It has the newest 500 items with this catalog code, in every package, and none from the health price bank. It names buyers and suppliers. So do the records below.",
+            "O CSV vem do governo. Traz os 500 itens mais novos com este código, em todas as embalagens, e nenhum do Banco de Preços em Saúde. Ele cita compradores e fornecedores. Os registros abaixo também.",
+          )}
+        </small>
+      </p>
       {medicine.records.length > 0 && (
         <p className="med-records">
           {t(
@@ -440,12 +426,15 @@ function Bar({ fair, paid, where }) {
 
 const test = study["test on July to December 2026"];
 const { reference, "plain median": plain, "BPS alone": bps } = test;
-const { published, spread, money: worth, estimates } = study;
+const { published, spread } = study;
+const parts =
+  study["reference and plain median, by part (added after a review)"];
 const facts = spread.explained["all together"].explained;
 const usualGap = spread["upper over lower quarter"] - 1;
-const band = (from) =>
-  estimates["by estimate"].find((r) => r["estimate over reference"][0] === from)
-    .unsold;
+const market =
+  study["no seller"][
+    "other purchases, items matched by text (added after a review)"
+  ];
 
 function Answer() {
   const { t, num, percent } = useText();
@@ -453,8 +442,8 @@ function Answer() {
     <>
       <p className="med-answer">
         {t(
-          `Public records can give a fair range for ${num(published.medicines)} medicines. We read what ${num(published.buyers)} public buyers in Brazil paid in the last 12 months. For a typical medicine, the upper quarter of prices starts ${percent(usualGap)} above the lower quarter. Quantity, region, date and the kind of buyer and purchase explain only about ${percent(facts)} of the differences.`,
-          `Os registros públicos permitem uma faixa justa para ${num(published.medicines)} remédios. Lemos quanto ${num(published.buyers)} compradores públicos do Brasil pagaram nos últimos 12 meses. No caso típico, o quarto mais caro dos preços começa ${percent(usualGap)} acima do quarto mais barato. Quantidade, região, data e o tipo de comprador e de compra explicam só cerca de ${percent(facts)} das diferenças.`,
+          `Public records can give a price range for ${num(published.medicines)} pairs of medicine and package. We read what ${num(published.buyers)} public buyers in Brazil paid in the last 12 months. For a typical medicine, the upper quarter of prices starts ${percent(usualGap)} above the lower quarter. Quantity, region, date and the kind of buyer and purchase explain only about ${percent(facts)} of the differences.`,
+          `Os registros públicos permitem uma faixa de preços para ${num(published.medicines)} pares de remédio e embalagem. Lemos quanto ${num(published.buyers)} compradores públicos do Brasil pagaram nos últimos 12 meses. No caso típico, o quarto mais caro dos preços começa ${percent(usualGap)} acima do quarto mais barato. Quantidade, região, data e o tipo de comprador e de compra explicam só cerca de ${percent(facts)} das diferenças.`,
         )}
       </p>
       <p>
@@ -473,8 +462,8 @@ function Uses() {
     [
       t("You buy for a small town", "Você compra para uma cidade pequena"),
       t(
-        "Copy the range into the purchase file, next to your other prices. If your estimate sits right at the middle price, read the next section first.",
-        "Copie a faixa para o processo, ao lado dos seus outros preços. Se a sua estimativa estiver colada na mediana, leia antes a próxima seção.",
+        "Copy the range into the purchase file, next to your other prices. Its warnings go along. Read the next section before you set the estimate.",
+        "Copie a faixa para o processo, ao lado dos seus outros preços. Os avisos vão junto. Leia a próxima seção antes de fixar o valor estimado.",
       ),
     ],
     [
@@ -487,8 +476,8 @@ function Uses() {
     [
       t("You audit purchases", "Você audita compras"),
       t(
-        "Start with the prices furthest above the range and the largest quantities. Check the unit first: a box typed as one tablet looks like a high price.",
-        "Comece pelos preços mais acima da faixa e pelas maiores quantidades. Confira antes a unidade: uma caixa digitada como comprimido parece preço alto.",
+        "Start with the prices furthest above the range and the largest quantities. Check the unit first: a box typed as one tablet looks like a high price. Direct purchases and those under 100 units often cost more.",
+        "Comece pelos preços mais acima da faixa e pelas maiores quantidades. Confira antes a unidade: uma caixa digitada como comprimido parece preço alto. Compra sem licitação ou com menos de 100 unidades costuma custar mais.",
       ),
     ],
   ];
@@ -511,31 +500,34 @@ function Uses() {
 // The chart: how often nobody sold, by the buyer's own estimate.
 function Low() {
   const { t, pt, num, percent } = useText();
-  const rows = estimates["by estimate"].filter((r) => r.items >= 100);
+  const rows = market["by estimate"].filter((r) => r.items >= 100);
   const top = Math.max(...rows.map((r) => r.unsold));
   const times = (v) => num(v, v % 1 ? (v % 0.5 ? 2 : 1) : 0);
   return (
     <>
       <h2>
         {t(
-          "An estimate at the middle price is often too low",
-          "Estimativa igual à mediana muitas vezes é baixa demais",
+          "Estimates below the middle price found no seller more often",
+          "Valor estimado abaixo da mediana ficou mais vezes sem vencedor",
         )}
       </h2>
       <p>
         {t(
-          `We followed ${num(estimates["items compared"])} medicine items in a random set of ${num(estimates.purchases)} purchases from July to December 2026. When the buyer's estimate was just below our middle price, ${percent(band(0.75))} found no seller. At 1.25 to 1.5 times the middle price, ${percent(band(1.25))} found none, and the price paid was still close to the middle.`,
-          `Acompanhamos ${num(estimates["items compared"])} itens de remédio em ${num(estimates.purchases)} compras sorteadas de julho a dezembro de 2026. Quando a estimativa do comprador ficou pouco abaixo da nossa mediana, ${percent(band(0.75))} não tiveram vendedor. Entre 1,25 e 1,5 vez a mediana, ${percent(band(1.25))} não tiveram, e o preço pago ainda ficou perto da mediana.`,
+          `We followed ${num(market.items)} medicine items in ${num(market.purchases)} purchases by ${num(market.buyers)} buyers, from July to December 2026. When the buyer's estimate was just below our middle price, ${percent(unsold(study, 0.75))} found no seller. At 1.25 to 1.5 times the middle price, ${percent(unsold(study, 1.25))} found none, and the price paid was still close to the middle.`,
+          `Acompanhamos ${num(market.items)} itens de remédio em ${num(market.purchases)} compras de ${num(market.buyers)} compradores, de julho a dezembro de 2026. Com o valor estimado pouco abaixo da nossa mediana, ${percent(unsold(study, 0.75))} ficaram desertos ou fracassados. Entre 1,25 e 1,5 vez a mediana, foram ${percent(unsold(study, 1.25))}, e o preço pago ainda ficou perto da mediana.`,
         )}
       </p>
       <table className="med-chart">
         <thead>
           <tr>
             <th scope="col">
-              {t("Estimate ÷ our middle price", "Estimativa ÷ nossa mediana")}
+              {t(
+                "Estimate ÷ our middle price",
+                "Valor estimado ÷ nossa mediana",
+              )}
             </th>
             <th scope="col">
-              {t("Items with no seller", "Itens sem vendedor")}
+              {t("Items with no seller", "Itens desertos ou fracassados")}
             </th>
             <th scope="col">{t("Paid ÷ middle price", "Pago ÷ mediana")}</th>
           </tr>
@@ -563,7 +555,14 @@ function Low() {
       <p>
         {t(
           "This shows what happened together, not what caused it. A low estimate also caps the price paid. We only see purchases where something was sold, so the true shares are higher.",
-          "Isso mostra o que aconteceu junto, não a causa. A estimativa baixa também limita o preço pago. Só vemos compras em que algo foi vendido, então as parcelas reais são maiores.",
+          "Isso mostra o que aconteceu junto, não a causa. O valor estimado baixo também limita o preço pago. Só vemos compras em que algo foi vendido, então as parcelas reais são maiores.",
+        )}
+      </p>
+      <p>
+        <b>{t("Check the rule first. ", "Confira antes a regra. ")}</b>
+        {t(
+          "If the estimate comes only from official price systems, it cannot be above their median (IN 65/2021, art. 6, § 6). With other sources, § 2 lets the buyer add or subtract a percentage, to attract sellers and avoid overpricing. The rule binds federal buyers. It also binds states and cities when they spend voluntary federal transfers (art. 1, § 2).",
+          "Se o valor estimado vier só dos sistemas oficiais de preços, não pode passar da mediana deles (IN 65/2021, art. 6º, § 6º). Com outras fontes, o § 2º permite acrescentar ou subtrair um percentual, para atrair o mercado e evitar sobrepreço. A regra vale para órgãos federais. Vale também para estados e municípios quando usam transferências voluntárias da União (art. 1º, § 2º).",
         )}
       </p>
     </>
@@ -571,11 +570,10 @@ function Low() {
 }
 
 function Trust() {
-  const { t, num, percent, money } = useText();
-  const hand = study["read by hand"];
+  const { t, num, percent } = useText();
+  const hand = study["read one by one"];
   const read = hand.right + hand.wrong + hand["cannot tell"];
   const pair = test["reference, same purchases as BPS"];
-  const billions = (v) => money(v / 1e9, "BRL", 1) + t(" billion", " bilhões");
   const rows = [
     [t("This range", "Esta faixa"), reference["typical error"]],
     [
@@ -587,17 +585,29 @@ function Trust() {
     ],
     [
       t(
-        `The Ministry of Health price bank alone (this range: ${percent(pair["typical error"])} on the same purchases)`,
-        `Só o Banco de Preços em Saúde (esta faixa: ${percent(pair["typical error"])} nas mesmas compras)`,
+        `The Ministry of Health price bank alone (this range: ${percent(pair["typical error"])} on the same items)`,
+        `Só o Banco de Preços em Saúde (esta faixa: ${percent(pair["typical error"])} nos mesmos itens)`,
       ),
       bps["typical error"],
     ],
+  ];
+  const real = bySize(study);
+  const kinds = [
     [
-      t(
-        `The buyer's own estimate (this range: ${percent(estimates["typical error of the reference"])} on the same purchases)`,
-        `A estimativa do próprio comprador (esta faixa: ${percent(estimates["typical error of the reference"])} nas mesmas compras)`,
-      ),
-      estimates["typical error of the buyer's estimate"],
+      t("What the range promises", "O que a faixa promete"),
+      { above: 0.25, inside: 0.5 },
+    ],
+    [t("All items", "Todos os itens"), real.all],
+    [t("Under 10 units", "Menos de 10 unidades"), real["under 10 units"]],
+    [t("10 to 99 units", "10 a 99 unidades"), real["10 to 99 units"]],
+    [t("100 to 499 units", "100 a 499 unidades"), real["100 to 499 units"]],
+    [t("Direct purchase, no auction", "Dispensa de licitação"), real.direct],
+    [
+      t("Each buyer counted once", "Cada comprador contado uma vez"),
+      {
+        above: reference["above, buyers equal"],
+        inside: reference["inside, buyers equal"],
+      },
     ],
   ];
   return (
@@ -605,8 +615,8 @@ function Trust() {
       <h2>{t("How far can you trust it?", "Até onde dá para confiar?")}</h2>
       <p>
         {t(
-          `We hid July to December 2026 and built the range only from the 12 months before each month. Then we compared it with ${num(reference.purchases)} real purchases. The table shows how far each guess was from the price paid, in the typical case.`,
-          `Escondemos julho a dezembro de 2026 e montamos a faixa só com os 12 meses anteriores a cada mês. Depois comparamos com ${num(reference.purchases)} compras reais. A tabela mostra a distância de cada palpite até o preço pago, no caso típico.`,
+          `We hid July to December 2026 and built the range only from the 12 months before each month. Then we compared it with ${num(reference.purchases)} items really bought. The table shows how far each guess was from the price paid, in the typical case.`,
+          `Escondemos julho a dezembro de 2026 e montamos a faixa só com os 12 meses anteriores a cada mês. Depois comparamos com ${num(reference.purchases)} itens comprados de verdade. A tabela mostra a distância de cada palpite até o preço pago, no caso típico.`,
         )}
       </p>
       <div className="med-table">
@@ -621,39 +631,50 @@ function Trust() {
           </tbody>
         </table>
       </div>
+      <p>
+        {t(
+          "The range does not serve every buyer equally. This is where real prices fell in that test.",
+          "A faixa não serve igualmente a todos. Veja onde os preços reais caíram nesse teste.",
+        )}
+      </p>
+      <table className="med-chart med-kinds">
+        <thead>
+          <tr>
+            <th scope="col">{t("Purchase", "Compra")}</th>
+            <th scope="col">{t("Inside the range", "Dentro da faixa")}</th>
+            <th scope="col">{t("Above it", "Acima dela")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {kinds.map(([name, r]) => (
+            <tr key={name}>
+              <th scope="row">{name}</th>
+              <td>{percent(r.inside)}</td>
+              <td>{percent(r.above)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
       <ul className="med-list">
         <li>
           {t(
-            `Half of new prices should fall inside the range. In fact ${percent(reference.inside)} did. If every buyer counts the same, it is ${percent(reference["inside, buyers equal"])}. So the range is a little too narrow, most of all for those who buy little.`,
-            `Metade dos preços novos deveria cair dentro da faixa. Na prática, foram ${percent(reference.inside)}. Se cada comprador contar igual, são ${percent(reference["inside, buyers equal"])}. Ou seja, a faixa é um pouco estreita, principalmente para quem compra pouco.`,
+            "Direct purchases and those under 100 units often cost more than the range says. The records give the kind of purchase and, in the health price bank, court orders. We do not adjust for them. The records do not say how far the delivery was or how the buyer pays.",
+            "Compra sem licitação ou com menos de 100 unidades costuma custar mais do que a faixa mostra. Os registros dizem o tipo de compra e, no Banco de Preços em Saúde, se houve ordem judicial. Não ajustamos por isso. Os registros não dizem a distância da entrega nem como o comprador paga.",
           )}
         </li>
         <li>
           {t(
-            `We read ${read} matches by hand. ${hand.wrong} were wrong. For ${hand["cannot tell"]} more, the record does not say enough. So the error rate is between ${percent(hand.wrong / read, 1)} and ${percent((hand.wrong + hand["cannot tell"]) / read)}.`,
-            `Lemos ${read} registros um a um. ${hand.wrong} estavam errados. Em outros ${hand["cannot tell"]}, o registro não diz o bastante. O erro fica entre ${percent(hand.wrong / read, 1)} e ${percent((hand.wrong + hand["cannot tell"]) / read)}.`,
+            `For medicines above R$300 a unit, the simple median was closer: ${percent(parts["R$ 300 or more"].plain)} away, against ${percent(parts["R$ 300 or more"].reference)} for this range. It was also closer for purchases from the health price bank: ${percent(parts.BPS.plain)} against ${percent(parts.BPS.reference)}.`,
+            `Para remédios acima de R$ 300 a unidade, a mediana simples chegou mais perto: ${percent(parts["R$ 300 or more"].plain)} de distância, contra ${percent(parts["R$ 300 or more"].reference)} desta faixa. Também nas compras do Banco de Preços em Saúde: ${percent(parts.BPS.plain)} contra ${percent(parts.BPS.reference)}.`,
           )}
         </li>
         <li>
           {t(
-            "The records do not say how far the delivery was, how urgent it was or how the city pays. We cannot adjust for that.",
-            "Os registros não dizem a distância da entrega, a urgência nem como a cidade paga. Isso não dá para ajustar.",
+            `We read ${read} matches one by one. No person has checked them yet. ${hand.wrong} were wrong and ${hand["cannot tell"]} unclear. In most of the others the buyer only repeats the catalog text. So the check shows that nothing contradicts the match, not that every match is right.`,
+            `Lemos ${read} registros um a um. Nenhuma pessoa conferiu essa leitura ainda. ${hand.wrong} estavam errados e ${hand["cannot tell"]} não davam para saber. Na maioria dos outros, o comprador só repete o texto do catálogo. Ou seja, nada contradiz o registro, mas isso não prova que todos estão certos.`,
           )}
         </li>
       </ul>
-      <h2>{t("What is it worth?", "Quanto isso vale?")}</h2>
-      <p>
-        {t(
-          `The purchases we tested add up to ${billions(worth["value awarded, R$"])}. If each price above the range had been the middle price, ${percent(worth.share, 1)} of that value would be freed (between ${percent(worth["share range"][0], 1)} and ${percent(worth["share range"][1], 1)}). In cities it is ${percent(worth["by level"].M.share, 1)}. For tablets and capsules, the same money would cover ${num(worth["extra tablets and capsules"] / 1e6)} million more units.`,
-          `As compras testadas somam ${billions(worth["value awarded, R$"])}. Se cada preço acima da faixa fosse a mediana, ${percent(worth.share, 1)} desse valor ficaria livre (entre ${percent(worth["share range"][0], 1)} e ${percent(worth["share range"][1], 1)}). Nas cidades, ${percent(worth["by level"].M.share, 1)}. Em comprimidos e cápsulas, o mesmo dinheiro cobriria mais ${num(worth["extra tablets and capsules"] / 1e6)} milhões de unidades.`,
-        )}
-      </p>
-      <p>
-        {t(
-          "Most of these awards are price registrations: the quantity is a maximum, not what was bought. So this is a share of value awarded, not cash in hand. It also leaves out shortages and lots nobody sold. Some of these higher prices had good reasons.",
-          "A maioria é registro de preços: a quantidade é um máximo, não o que foi comprado. Por isso é uma parcela do valor contratado, não dinheiro em caixa. Também ficam fora a falta de remédio e os itens sem vendedor. Parte desses preços maiores teve bons motivos.",
-        )}
-      </p>
     </section>
   );
 }
@@ -666,20 +687,20 @@ function Method() {
         <summary>{tr("Method & sources")}</summary>
         <p>
           {t(
-            `Two purchases are the same thing only if the catalog code (CATMAT), the unit and the content are equal. A tablet is never compared with a box. Each buyer counts once per medicine, whatever its number of purchases. The price is adjusted for quantity and for the region of the buyer. A medicine needs 5 different buyers in 12 months. Under ${enoughBuyers}, we say the evidence is thin.`,
-            `Duas compras são a mesma coisa só se o código do catálogo (CATMAT), a unidade e o conteúdo forem iguais. Comprimido nunca é comparado com caixa. Cada comprador conta uma vez por remédio, não importa quantas compras fez. O preço é ajustado pela quantidade e pela região de quem compra. O remédio precisa de 5 compradores diferentes em 12 meses. Com menos de ${enoughBuyers}, avisamos que há poucos dados.`,
+            `Two purchases are the same thing only if the catalog code (CATMAT), the unit and the content are equal. A tablet is never compared with a box. Each item won counts as one purchase. In the range, each buyer weighs the same, whatever its number of purchases. The price is adjusted for quantity and for the region of the buyer. A medicine needs 5 different buyers in 12 months. Under ${enoughBuyers}, we say the evidence is thin.`,
+            `Duas compras são a mesma coisa só se o código do catálogo (CATMAT), a unidade e o conteúdo forem iguais. Comprimido nunca é comparado com caixa. Cada item vencido conta como uma compra. Na faixa, cada comprador pesa igual, não importa quantas compras fez. O preço é ajustado pela quantidade e pela região de quem compra. O remédio precisa de 5 compradores diferentes em 12 meses. Com menos de ${enoughBuyers}, avisamos que há poucos dados.`,
           )}
         </p>
         <p>
           {t(
-            `The page covers ${num(published.purchases)} purchases from ${date(published.from)} to ${date(published.to)}. A price ten times away from the others is left out as a likely unit error. Medicine names are in Portuguese, as in the federal catalog. To see and filter single purchases, use Medicamentos Transparentes, by Transparência Brasil. It is a free price basket built from the national portal.`,
-            `A página cobre ${num(published.purchases)} compras de ${date(published.from)} a ${date(published.to)}. Preço dez vezes distante dos outros fica fora, como provável erro de unidade. Para ver e filtrar compra por compra, use o Medicamentos Transparentes, da Transparência Brasil. É uma cesta de preços gratuita, feita com os dados do portal nacional.`,
+            `The page covers ${num(published.purchases)} items bought from ${date(published.from)} to ${date(published.to)}. A price ten times away from the others is left out as a likely unit error. Medicine names are in Portuguese, as in the federal catalog. To see and filter single purchases, use Medicamentos Transparentes, by Transparência Brasil. It is a free price basket built from the national portal.`,
+            `A página cobre ${num(published.purchases)} itens comprados de ${date(published.from)} a ${date(published.to)}. Preço dez vezes distante dos outros fica fora, como provável erro de unidade. Para ver e filtrar compra por compra, use o Medicamentos Transparentes, da Transparência Brasil. É uma cesta de preços gratuita, feita com os dados do portal nacional.`,
           )}
         </p>
         <p>
           {t(
-            "The legal ceiling is the highest price allowed for sales to government. Each registered product has its own. We match by substance, strength and form, so check the exact product. Federal buyers follow rule IN 65/2021. It gives priority to official price systems and to similar public contracts of the last year, and asks for three prices or more. Cities can have their own rules.",
-            "O teto legal é o maior preço permitido na venda ao governo. Cada produto registrado tem o seu. Cruzamos por substância, dose e forma, então confira o produto exato. Compradores federais seguem a IN 65/2021. Ela dá prioridade aos sistemas oficiais de preços e a contratações públicas similares do último ano, e pede três preços ou mais. Cidades podem ter regras próprias.",
+            "The legal ceiling is the highest price allowed for sales to government. Each registered product has its own. We match by substance, strength and form, so check the exact product. Federal buyers follow rule IN 65/2021. It gives priority to official price systems and to similar public contracts of the last year, and asks for three prices or more. States and cities follow it when they spend voluntary federal transfers. Otherwise they can have their own rules.",
+            "O teto legal é o maior preço permitido na venda ao governo. Cada produto registrado tem o seu. Cruzamos por substância, dose e forma, então confira o produto exato. Compradores federais seguem a IN 65/2021. Ela dá prioridade aos sistemas oficiais de preços e a contratações públicas similares do último ano, e pede três preços ou mais. Estados e municípios a seguem quando usam transferências voluntárias da União. Fora disso, podem ter regras próprias.",
           )}
         </p>
         <SourceList
@@ -732,8 +753,8 @@ function Method() {
       </details>
       <Note>
         {t(
-          "This is not legal or procurement advice. A price above the range does not mean anybody did wrong. We name no buyer and no company.",
-          "Isto não é orientação jurídica nem de compras. Preço acima da faixa não quer dizer que alguém errou. Não citamos comprador nem empresa.",
+          "This is not legal or procurement advice. A price above the range does not mean anybody did wrong. Our file names no buyer and no company. The official records we link to do.",
+          "Isto não é orientação jurídica nem de compras. Preço acima da faixa não quer dizer que alguém errou. Nosso arquivo não cita comprador nem empresa. Os registros oficiais dos links citam.",
         )}
       </Note>
     </>

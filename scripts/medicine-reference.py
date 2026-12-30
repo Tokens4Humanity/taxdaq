@@ -172,7 +172,8 @@ def compras():
                 "day": date.fromisoformat(r["dataResultado"] or r["dataCompra"]).toordinal(), "price": float(r["precoUnitario"]),
                 "amount": float(r["quantidade"]), "supplier": r["niFornecedor"], "state": r["estado"], "city": plain(r["municipio"]),
                 "buyer": "M %s %s" % (r["estado"], plain(r["municipio"])) if city else r["codigoUasg"],
-                "level": r["esfera"], "seen": date.fromisoformat(r["dataResultado"] or r["dataCompra"]).toordinal() + 1, "register": r["forma"] == "SISRP", "auction": r["modalidade"] == 5, "text": r["descricaoDetalhadaItem"], "brand": r["marca"],
+                "level": r["esfera"], "seen": date.fromisoformat(r["dataResultado"] or r["dataCompra"]).toordinal() + 1, "register": r["forma"] == "SISRP", "auction": r["modalidade"] == 5,
+                "direct": r["modalidade"] == 6, "court": False, "text": r["descricaoDetalhadaItem"], "brand": r["marca"],
             })
     return rows, skipped
 
@@ -207,7 +208,8 @@ def bps(years):
                 "day": date(y, m, d).toordinal(), "price": price, "amount": amount, "supplier": r["cnpj_fornecedor"], "state": r["sg_uf"],
                 "city": plain(r["no_municipio"]), "buyer": "M %s %s" % (r["sg_uf"], plain(r["no_municipio"])) if city else r["cnpj_instituicao"],
                 "level": "M" if city else "E", "seen": date(*map(int, reversed(r["dt_insercao"].split("/")))).toordinal(), "register": plain(r["modalidade"]) == "REGISTRO DE PRECOS" or "REGISTRO" in plain(r["ds_observacao"]),
-                "auction": plain(r["modalidade"]) in ("PREGAO", "REGISTRO DE PRECOS"), "text": r["ds_observacao"], "brand": r["no_fabricante"], "code": r["registro_anvisa"],
+                "auction": plain(r["modalidade"]) in ("PREGAO", "REGISTRO DE PRECOS"),
+                "direct": plain(r["modalidade"]).startswith("DISPENSA"), "court": r["tp_compra"] == "JUDICIAL", "text": r["ds_observacao"], "brand": r["no_fabricante"], "code": r["registro_anvisa"],
             })
     return rows, skipped
 
@@ -457,7 +459,7 @@ def products():
             header = [name.strip() for name in row]
 
 
-def ceilings(names, reported):
+def ceilings(names, reported, cap=True, unsold=False):
     """thing -> (lowest, highest) legal ceiling of one unit among the registered products, and how many products.
 
     names: thing -> catalog text. reported: rows of BPS, where buyers write the Anvisa registration. They teach us
@@ -465,15 +467,16 @@ def ceilings(names, reported):
     Products then match on substance, strength, release, form and content. A product under the CAP discount uses the
     government price (PMVG), the others the factory price (PF), as the CMED list says. The low end is the
     rate without state tax and the high end the highest state tax. Products with free prices have no ceiling.
+    cap=False takes the factory price for all, and unsold=True keeps products the list says were not sold. Only the check uses these.
     """
     listed, registered = defaultdict(list), {}
     for row in products():
         what, text = substance(row["SUBSTÂNCIA"]), row["APRESENTAÇÃO"]
         registered[re.sub(r"\D", "", row["REGISTRO"])] = (what, strength(text))
         sold = next(value for name, value in row.items() if name.startswith("COMERCIALIZAÇÃO"))
-        if row["REGIME DE PREÇO"] != "Regulado" or sold != "Sim":
+        if row["REGIME DE PREÇO"] != "Regulado" or not (sold == "Sim" or unsold):
             continue
-        kind = "PMVG" if row["CAP"] == "Sim" else "PF"
+        kind = "PMVG" if cap and row["CAP"] == "Sim" else "PF"
         prices = [real(value) for name, value in row.items() if re.fullmatch(kind + r" [\d,]+ ?%", name)]
         prices = [p for p in prices if p]
         if prices:
