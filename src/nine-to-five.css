@@ -284,9 +284,6 @@ button.nine-row[aria-pressed="true"] {
   stroke: transparent;
   stroke-width: 120;
 }
-.nine-grip {
-  touch-action: none;
-}
 .nine-lines {
   mask-image: conic-gradient(
     from 270deg,

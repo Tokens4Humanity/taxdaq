@@ -381,6 +381,7 @@ const view = "-392 -392 784 784";
 function Clock({ record, plan, end, goal, minute, setMinute, strong, name }) {
   const { t, areas, clock } = useText();
   const dial = useRef(null);
+  const grip = useRef(null);
   const { tax, revenue, gap } = funding(record);
   const live = minute !== null;
   const now = minute ?? goal;
@@ -392,6 +393,14 @@ function Clock({ record, plan, end, goal, minute, setMinute, strong, name }) {
     document.addEventListener("pointerdown", outside);
     return () => document.removeEventListener("pointerdown", outside);
   }, [live]);
+  // Chrome ignores touch-action on a shape inside an SVG. Without this the page
+  // scrolls and takes the finger away from the lines.
+  useEffect(() => {
+    const path = grip.current;
+    const hold = (e) => e.preventDefault();
+    path.addEventListener("touchstart", hold, { passive: false });
+    return () => path.removeEventListener("touchstart", hold);
+  }, []);
   function follow(e) {
     const box = dial.current.getBoundingClientRect();
     setMinute(
@@ -504,7 +513,7 @@ function Clock({ record, plan, end, goal, minute, setMinute, strong, name }) {
             onPointerCancel={() => setMinute(null)}
           >
             {/* Phones can still scroll the page from the rest of the ring. */}
-            <path className="nine-grip" d={arc(0, end, 268)} />
+            <path ref={grip} d={arc(0, end, 268)} />
             <path d={arc(end, DAY, 268)} />
           </g>
         </svg>

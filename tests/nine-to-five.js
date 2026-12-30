@@ -226,6 +226,34 @@ try {
   assert.match(await text(page, ".nine-lead"), /Pensions/);
   await page.touchscreen.tap(200, dial.y - 40);
   assert.match(await text(page, ".nine-lead"), /public spending/);
+  // A finger sweeps the lines. From the rest of the ring it scrolls the page.
+  const touch = await page.context().newCDPSession(page);
+  const swipe = async (from, to) => {
+    for (let i = 0; i <= 10; i++) {
+      const angle =
+        ((270 + (from + ((to - from) * i) / 10) / 2) * Math.PI) / 180;
+      await touch.send("Input.dispatchTouchEvent", {
+        type: i ? "touchMove" : "touchStart",
+        touchPoints: [
+          {
+            x: dial.x + dial.width * (0.5 + (260 * Math.sin(angle)) / 784),
+            y: dial.y + dial.height * (0.5 - (260 * Math.cos(angle)) / 784),
+          },
+        ],
+      });
+      await page.waitForTimeout(16);
+    }
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+  };
+  await swipe(40.5, 150.5);
+  assert.match(await now(page), /^11:30 am\. Education/);
+  assert.equal(await page.evaluate(() => scrollY), 0);
+  await swipe(400.5, 300.5);
+  assert.ok((await page.evaluate(() => scrollY)) > 0);
+  await page.evaluate(() => scrollTo(0, 0));
   const shown = () => page.locator(".nine-clocks a:visible").count();
   assert.equal(await shown(), 16);
   const flags = () =>
