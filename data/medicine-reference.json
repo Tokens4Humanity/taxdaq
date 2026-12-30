@@ -216,6 +216,23 @@
    "within a quarter": 0.6382,
    "loss": 0.15323
   },
+  "plain median less reference (added after the first run)": {
+   "typical error": 0.0101,
+   "typical error range": [
+    0.0033,
+    0.0153
+   ],
+   "loss": 0.01541,
+   "loss range": [
+    0.0131,
+    0.0179
+   ],
+   "loss, buyers equal": 0.03862,
+   "loss, buyers equal, range": [
+    0.0346,
+    0.0431
+   ]
+  },
   "another medicine (placebo)": {
    "purchases": 54835,
    "buyers": 950,

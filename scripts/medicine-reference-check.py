@@ -94,6 +94,23 @@ def score(t, rows, answers, draws=1000):
     }
 
 
+def paired(t, rows, ours, simple, draws=1000):
+    """How much worse the plain median is than our reference on the same purchases. Above zero, ours is better."""
+    price, buyers = t.logp[rows], t.buyer[rows]
+    miss, other = np.abs(price - ours[:, 1]), np.abs(price - simple[:, 1])
+    each = 1 / np.bincount(buyers)[buyers]
+    loss = pinball(price, simple) - pinball(price, ours)
+    loss = loss.reshape(len(rows), -1).mean(1)
+    typical = lambda w: np.exp(weighted_median(other, w)) - np.exp(weighted_median(miss, w))
+    ones = np.ones(len(rows))
+    return {
+        "typical error": round(float(typical(ones)), 4), "typical error range": redraw(buyers, typical, draws),
+        "loss": round(float(loss.mean()), 5), "loss range": redraw(buyers, lambda w: (w * loss).sum() / w.sum(), draws),
+        "loss, buyers equal": round(float((each * loss).sum() / each.sum()), 5),
+        "loss, buyers equal, range": redraw(buyers, lambda w: (w * each * loss).sum() / (w * each).sum(), draws),
+    }
+
+
 # ---------- what the buyer expected, and whether anybody sold ----------
 
 def expected(rows, months, count=1200):
@@ -350,7 +367,10 @@ def main():
     tests["medicines bought ten times or more"] = score(t, chosen[many], answers[many])
     level = np.array([t.rows[i]["level"] for i in chosen])
     tests["cities only"] = score(t, chosen[level == "M"], answers[level == "M"])
-    tests["plain median"] = score(t, *replay(t, TEST, m.PLAIN)[:2])
+    same, simple, _ = replay(t, TEST, m.PLAIN)
+    assert (same == chosen).all()
+    tests["plain median"] = score(t, same, simple)
+    tests["plain median less reference (added after the first run)"] = paired(t, chosen, answers, simple)
     tests["another medicine (placebo)"] = score(t, *replay(t, TEST, m.FULL, shift=True)[:2])
     old, other, _ = replay(t, TEST, m.PLAIN, only="B")
     same = np.isin(chosen, old)

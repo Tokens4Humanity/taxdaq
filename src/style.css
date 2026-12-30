@@ -304,10 +304,7 @@ nav .active:after {
   display: grid;
   align-content: center;
   color: var(--gold);
-  font:
-    32px "Source Serif 4",
-    Georgia,
-    serif;
+  font: 32px "Source Serif 4", Georgia, serif;
   letter-spacing: 0.12em;
   opacity: 0;
   transform: rotateY(180deg);
@@ -2220,12 +2217,8 @@ html:lang(pt) .ticker-tip .ticker-math {
 .board-links {
   margin-top: 12px;
 }
-.board-links .board-method {
-  margin: 0;
-}
-.leak-source img {
-  display: block;
-}
+.board-links .board-method { margin: 0 }
+.leak-source img { display: block }
 .leak button.quote {
   height: auto;
   min-height: 70px;

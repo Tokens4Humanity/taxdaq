@@ -49,7 +49,7 @@ For each month from July to December 2026 we built the range only from the 12 mo
 | This range, cities only                 |    23,390 |     15.7% (14.7–17.0%) |
 | The price of another medicine (placebo) |    54,835 |                   573% |
 
-- **The gain over a plain median is small.** Most of the value is in matching the records well and putting two sources together.
+- **The gain over a plain median is small but real.** On the same purchases our typical error is 1.0 point lower (0.3 to 1.5), and the average error of the three quarters together is 10% lower. The plain range is a little wider and holds 49% of new prices, against our 46%. Most of the value is in matching the records well and putting two sources together.
 - **Is the range honest?** Half of new prices should fall inside. 46.2% did (44.8% to 47.6%), with 26.5% below and 27.2% above. The plan allowed 40% to 60%. But if each buyer counts the same, only 39.0% fall inside, just under that limit. The range is too narrow for those who buy little. The page says so.
 - **Against the buyer's own estimate.** On 3,443 sold items, our middle price was closer 68% of the time (58% to 74%).
 
@@ -74,7 +74,7 @@ This is not proof of cause. A low estimate also caps the price that can be paid.
 
 ## Are the matches right?
 
-- **By hand.** We drew 200 rows and read what the buyer typed. 180 were right, 3 wrong and 17 unclear. The error rate is between 1.5% (0.5% to 4.3%) and 10% (6.6% to 14.9%), if every unclear row is wrong. [The list](../data/medicine-reference-check.csv) has the verdicts. One reader did this, not a pharmacist. Most buyers only repeat the catalog text, so a wrong choice in the catalog can stay hidden.
+- **By hand.** We drew 200 rows and read what the buyer typed. 180 were right, 3 wrong and 17 unclear. The error rate is between 1.5% (0.5% to 4.3%) and 10% (6.6% to 14.9%), if every unclear row is wrong. The plan asked for less than 5%. The low end passes and the high end does not. [The list](../data/medicine-reference-check.csv) has the verdicts. One reader did this, not a pharmacist. Most buyers only repeat the catalog text, so a wrong choice in the catalog can stay hidden.
 - **By registration.** In BPS, buyers also type the Anvisa registration. For 19,180 purchases of tablets and capsules, the registered product disagreed on the substance in 0.6%, on the strength in 1.6% and on the form in 1.2%. For other forms the strength differed in 12% and the form or content in 11%. Many of these are two ways to write one thing, such as bottle and ampoule, and we did not sort them all.
 
 ## What is it worth?
@@ -93,7 +93,8 @@ Part of this is luck, but not all. Among 163 buyers with enough purchases in bot
 - The first hand sample showed units that contradict the name, such as a tablet of an injection, and vials of unknown size. We added a rule and read a new sample. The counts above are for the new one.
 - The placebo swaps each medicine with the next one in number of buyers. The plan said "similar rank" without saying of what.
 - The purchase sample is drawn by hash, 1,200 of 2,323, because an early draw lost purchase codes that start with zero. We fixed that before looking at any result.
-- "Buyers equal" and "cities only" are extra checks.
+- The plan joined ceilings through the Anvisa registrations in BPS. Those cover few medicines, so we also match by name, strength and form. The registrations teach us which name on the list is which.
+- "Buyers equal", "cities only" and the paired comparison with the plain median are extra checks. We added the last one after the first run.
 
 ## Prior work
 
