@@ -54,7 +54,7 @@ The functional table covers 89% of the account in Canada and 91% in Kenya. We sc
 | Interest, pensions, other social programs, health, education and safety in Brazil | The same Treasury table | All within one minute |
 | Last 30 minutes are the deficit | Treasury net borrowing of R$741,754 million | 30 minutes |
 | Brazil’s interest is the longest | Interest since 2022 for all 93 general governments at the IMF, with or without a table by function | Brazil first. South Africa, left out of the wall, would be second with 27 minutes |
-| 30 European countries | Eurostat [gov_10a_exp](https://ec.europa.eu/eurostat/databrowser/view/gov_10a_exp/default/table) | Median difference of 3.5 minutes for the total and up to 0.5 for a function. The largest is 6.4, for pensions in Norway |
+| 30 European countries | Eurostat [gov_10a_exp](https://ec.europa.eu/eurostat/databrowser/view/gov_10a_exp/default/table) | Median difference of 3.6 minutes for the total and up to 0.5 for a function. The largest is 6.4, for pensions in Norway |
 
 `npm test` repeats the Treasury and outlook checks offline. `node tests/nine-to-five.js` reads the drawing in a browser and compares it with the list.
 

@@ -53,11 +53,11 @@ for label, function in {
         other = eurostat(country, function, row["year"])
         own = row["total"] if label == "total" else row["shares"][label]
         if other is not None and own is not None:
-            gaps[country] = round((own - other) * 4.8, 1)
+            gaps[country] = (own - other) * 4.8
     worst = sorted(gaps, key=lambda k: -abs(gaps[k]))[:3]
     print(
         f"  {label:9} {len(gaps)} countries, median {median(map(abs, gaps.values())):.1f},",
-        "largest " + ", ".join(f"{k} {gaps[k]:+}" for k in worst),
+        "largest " + ", ".join(f"{k} {gaps[k]:+.1f}" for k in worst),
     )
 
 data = json.loads(Path("work/nine-to-five/account.json").read_text())["data"]
