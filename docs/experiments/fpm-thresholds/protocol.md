@@ -47,3 +47,10 @@ The series for all annual estimates, the 2022 Census minus the 2021 estimate, th
 ## What would change our mind
 
 If the interval in A includes zero, we report that the 2022 Census does not show the pattern at this precision. If the 1980 test or the placebo points show an excess of similar size, we do not attribute the pattern to the transfer. Any deviation from this page is listed in the write-up. Even a clear excess is not evidence of fraud: towns may lawfully contest counts, help census takers reach every home and go to court.
+
+## Addendum, 30 December 2026, after tests A to C
+
+Tests A to C had been run when this was written. The two checks below were added before looking at their data.
+
+- **D. Interviews or imputation?** IBGE published the counted and imputed parts of each town's 2022 total. Imputation fills occupied homes that gave no interview. For towns within 3% of a threshold in the final census, compare the mean imputed share just above with the mean just below. Subtract the same difference at the placebo points. A clear positive value would point to imputation as part of the excess. A value near zero would point away from it. Same intervals as before.
+- **E. Boundary changes.** IBGE lists towns whose limits changed on the 2022 municipal map. Repeat test C without them.
