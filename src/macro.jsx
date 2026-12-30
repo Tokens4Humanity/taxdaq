@@ -197,12 +197,7 @@ export function ClockSources({
                 <>
                   {pt ? "PIB" : "GDP"} · {r.year - 1} {fmt(r.priorGDP)} →{" "}
                   {r.year} {fmt(r.forecast)}.{" "}
-                  <a
-                    href={
-                      prev?.url ||
-                      "https://www.imf.org/en/publications/weo/weo-database"
-                    }
-                  >
+                  <a href={prev?.url || "https://data.imf.org/en/Datasets/WEO"}>
                     {/* Annual totals come from the IMF unless the row has its own URL. */}
                     {tr(prev?.url ? prev.source : "IMF")} ↗
                   </a>
