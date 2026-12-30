@@ -11,10 +11,11 @@ import {
 } from "lucide-react";
 import { comparisonPath } from "./comparison.js";
 import { slug } from "./model.js";
-export function Flag({ code }) {
+export function Flag({ code, lazy }) {
   return (
     <img
       className="flag"
+      loading={lazy ? "lazy" : undefined}
       alt=""
       width="22"
       height="16"
