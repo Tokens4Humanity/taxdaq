@@ -1,4 +1,4 @@
-"""Compare data/nine-to-five.json with sources that did not feed it.
+"""Check data/nine-to-five.json against Eurostat and the whole IMF account.
 
 Eurostat publishes its own table by function (gov_10a_exp) for 30 European
 countries. The IMF account also lists interest for governments that have no

@@ -46,7 +46,7 @@ The functional table covers 89% of the account in Canada and 91% in Kenya. We sc
 
 ## Checks
 
-`python3 scripts/nine-to-five-check.py` compares the file with sources that did not feed it. All of them start from what each government reports, so a match tests our processing and not the accounts.
+`python3 scripts/nine-to-five-check.py` compares the file with Eurostat and with every government in the IMF account. The Treasury and Eurostat tables did not feed the file, but they also start from what each government reports. A match tests our processing and not the accounts.
 
 | Claim | Check | Result |
 |---|---|---|
