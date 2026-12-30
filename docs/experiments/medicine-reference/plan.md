@@ -11,7 +11,7 @@ What should this medicine cost? Can a small town get a fair range from public re
 - **Compras.gov.br open data, "Pesquisa de Preço".** Every awarded medicine item (class 6505) from January 2025 to December 2026: federal, state and city buyers. It has the catalog code (CATMAT), unit, quantity, price, date and place.
 - **Banco de Preços em Saúde (BPS), Ministry of Health.** Purchases that states and cities report themselves. The study in `medicine-prices` compares these prices nationwide. We use only its files here.
 - **CMED list, December 2026.** The legal ceiling for sales to government, joined through the Anvisa registrations that buyers wrote in BPS.
-- **Compras.gov.br open data, "Contratações".** For a random set of purchases: the price the buyer expected, and whether each item found a seller.
+- **Compras.gov.br open data, "Contratações".** For a random set of purchases, this gives the price the buyer expected and says whether each item found a seller.
 
 The same purchase can be in both price sources. A row is a repeat if city, CATMAT, supplier and price are equal and the dates are within 120 days. We keep the first source.
 

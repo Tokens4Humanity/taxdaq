@@ -9,6 +9,7 @@ import {
   digits,
   enoughBuyers,
   place,
+  priceTyped,
   range,
   read,
   recordLink,
@@ -178,8 +179,8 @@ function Tool() {
         ) : nothing ? (
           <p className="med-none">
             {t(
-              `We have no range for “${text.trim()}”. Search by the active substance, not the brand. If fewer than 5 public buyers bought it in 12 months, we give no range.`,
-              `Não temos faixa para “${text.trim()}”. Busque pelo princípio ativo, não pela marca. Se menos de 5 compradores públicos compraram em 12 meses, não mostramos faixa.`,
+              `We have no range for “${text.trim()}”. Search by the active substance, not the brand. Try the name alone, without the strength. If fewer than 5 public buyers bought it in 12 months, we give no range.`,
+              `Não temos faixa para “${text.trim()}”. Busque pelo princípio ativo, não pela marca. Tente só o nome, sem a dose. Se menos de 5 compradores públicos compraram em 12 meses, não mostramos faixa.`,
             )}
           </p>
         ) : !medicine ? (
@@ -189,7 +190,7 @@ function Tool() {
         ) : (
           <Result
             {...{ data, medicine, quantity, region }}
-            paid={parse(paid.replace("R$", ""))}
+            paid={priceTyped(paid, pt)}
           />
         )}
       </div>
@@ -270,9 +271,13 @@ function Result({ data, medicine, quantity, region, paid }) {
       "This is above the highest legal ceiling we found. This can be a missed product; it is not proof. Check the exact product in the CMED list.",
       "Está acima do maior teto legal que encontramos. Pode ser um produto que não achamos; não é prova. Confira o produto exato na lista da CMED.",
     ),
+    "ceiling inside": t(
+      "This is inside the range, but above the highest legal ceiling we found. This can be a missed product; it is not proof. Check the exact product in the CMED list.",
+      "Está dentro da faixa, mas acima do maior teto legal que encontramos. Pode ser um produto que não achamos; não é prova. Confira o produto exato na lista da CMED.",
+    ),
     above: t(
-      "This is above the range. There can be good reasons: a small or direct purchase, urgency, a far town, a shortage. The purchase file should tell.",
-      "Está acima da faixa. Pode haver boas razões: compra pequena ou sem licitação, urgência, cidade distante, falta do produto. O processo da compra deve explicar.",
+      "This is above the range. There can be good reasons: a small or direct purchase, urgency, a far town, a shortage. Or the unit is wrong. The purchase file should tell.",
+      "Está acima da faixa. Pode haver boas razões: compra pequena ou sem licitação, urgência, cidade distante, falta do produto. Ou a unidade está errada. O processo da compra deve explicar.",
     ),
     inside: t("This is inside the range.", "Está dentro da faixa."),
     below: t(
@@ -432,9 +437,7 @@ const parts =
 const facts = spread.explained["all together"].explained;
 const usualGap = spread["upper over lower quarter"] - 1;
 const market =
-  study["no seller"][
-    "other purchases, items matched by text (added after a review)"
-  ];
+  study["no seller"]["other items, matched by text (added after a review)"];
 
 function Answer() {
   const { t, num, percent } = useText();

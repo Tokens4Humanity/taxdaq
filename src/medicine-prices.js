@@ -1,4 +1,4 @@
-import { normalize } from "./locale.js";
+import { normalize, parseEnglishAmount, parseReal } from "./locale.js";
 
 // Fewer different buyers than this and the page says the evidence is thin.
 export const enoughBuyers = 10;
@@ -138,11 +138,19 @@ export function ceilingHolds(medicine, fair) {
   return Math.max(fair.middle, usual) <= medicine.ceiling.high;
 }
 
+// No price has thousands after a zero, so "0.069" is a decimal in both languages.
+export function priceTyped(text, pt) {
+  const plain = text.replace("R$", "").trim();
+  if (/^0[.,]\d+$/.test(plain)) return Number(plain.replace(",", "."));
+  return (pt ? parseReal : parseEnglishAmount)(plain);
+}
+
 // Where a price falls. Ten times the middle is more often a box than a unit.
 export function place(price, { low, middle, high }, ceiling) {
   if (!(price > 0)) return null;
   if (price >= 10 * middle || price <= middle / 10) return "unit";
-  if (ceiling && price > ceiling.high) return "ceiling";
+  if (ceiling && price > ceiling.high)
+    return price >= low && price <= high ? "ceiling inside" : "ceiling";
   return price < low ? "below" : price > high ? "above" : "inside";
 }
 
@@ -155,9 +163,7 @@ const sizes = [
   [500, "100 to 499 units", ["100 to 499 units", "100 a 499 unidades"]],
 ];
 const noSeller = (study) =>
-  study["no seller"][
-    "other purchases, items matched by text (added after a review)"
-  ];
+  study["no seller"]["other items, matched by text (added after a review)"];
 export const unsold = (study, from) =>
   noSeller(study)["by estimate"].find(
     (r) => r["estimate over reference"][0] === from,
@@ -194,6 +200,13 @@ export function warnings(medicine, quantity, fair, study, { pt, num }) {
         `Compra pequena: com ${size[2][1]}, ${percent(real[size[1]].above)} dos preços reais ficaram acima da faixa, e não 25%. Na dispensa de licitação com menos de 500 unidades, foram ${percent(real["direct, under 500 units"].above)}.`,
       ),
     );
+  else
+    found.push(
+      t(
+        `In direct purchases (no auction) of 500 units or more, ${percent(real["direct, 500 units or more"].above)} of real prices were above the range, not 25%.`,
+        `Na dispensa de licitação com 500 unidades ou mais, ${percent(real["direct, 500 units or more"].above)} dos preços reais ficaram acima da faixa, e não 25%.`,
+      ),
+    );
   if (medicine.ceiling && !ceilingHolds(medicine, fair))
     found.push(
       t(
@@ -203,8 +216,8 @@ export function warnings(medicine, quantity, fair, study, { pt, num }) {
     );
   found.push(
     t(
-      `Estimates just below the middle price found no seller in ${percent(unsold(study, 0.75))} of cases. At 1.25 to 1.5 times the middle, ${percent(unsold(study, 1.25))}. An estimate made only from official price systems cannot be above their median (IN 65/2021, art. 6, § 6).`,
-      `Com valor estimado pouco abaixo da mediana, ${percent(unsold(study, 0.75))} dos itens ficaram desertos ou fracassados. Entre 1,25 e 1,5 vez a mediana, ${percent(unsold(study, 1.25))}. Valor estimado só com sistemas oficiais de preços não pode passar da mediana deles (IN 65/2021, art. 6º, § 6º).`,
+      `Estimates just below the middle price found no seller in ${percent(unsold(study, 0.75))} of cases. At 1.25 to 1.5 times the middle, ${percent(unsold(study, 1.25))}. This is not proof of cause. An estimate made only from official price systems cannot be above their median (IN 65/2021, art. 6, § 6).`,
+      `Com valor estimado pouco abaixo da mediana, ${percent(unsold(study, 0.75))} dos itens ficaram desertos ou fracassados. Entre 1,25 e 1,5 vez a mediana, ${percent(unsold(study, 1.25))}. Isso não prova a causa. Valor estimado só com sistemas oficiais de preços não pode passar da mediana deles (IN 65/2021, art. 6º, § 6º).`,
     ),
   );
   return found;

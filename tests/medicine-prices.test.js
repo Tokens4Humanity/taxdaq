@@ -8,6 +8,7 @@ import {
   digits,
   enoughBuyers,
   place,
+  priceTyped,
   range,
   read,
   recordLink,
@@ -173,6 +174,47 @@ test("the copied text uses the quantity of the range and carries every warning",
   assert.match(text, new RegExp(`only ${thinOne.buyers} buyers`));
 });
 
+test("a price inside the range but above the ceiling gets its own message", () => {
+  const fair = { low: 3.73, middle: 5, high: 7.46 };
+  const ceiling = { high: 7.2 };
+  assert.equal(place(7.4, fair, ceiling), "ceiling inside");
+  assert.equal(place(7.5, fair, ceiling), "ceiling");
+  assert.equal(place(7.1, fair, ceiling), "inside");
+  assert.equal(place(7.4, fair, false), "inside");
+});
+
+test("a price that starts with zero is a decimal in both languages", () => {
+  for (const pt of [true, false])
+    for (const text of ["0.069", "0,069", "R$ 0.069", " R$0,069 "])
+      assert.equal(priceTyped(text, pt), 0.069, text);
+  assert.equal(priceTyped("1.234", true), 1234);
+  assert.equal(priceTyped("1,234", false), 1234);
+  assert.equal(priceTyped("9.018,71", true), 9018.71);
+  assert.equal(priceTyped("0", true), 0);
+  assert.equal(priceTyped("", true), "");
+});
+
+test("direct purchases of 500 units or more get their share too", () => {
+  const m = find("268856-comprimido");
+  const share =
+    Math.round(100 * bySize(study)["direct, 500 units or more"].above) + "%";
+  for (const pt of [false, true])
+    for (const quantity of [499, 500, 600, 1e6]) {
+      const text = copied(m, quantity, "any", data, study, speak(pt));
+      const line = pt
+        ? `Na dispensa de licitação com 500 unidades ou mais, ${share} dos preços reais ficaram acima da faixa, e não 25%.`
+        : `In direct purchases (no auction) of 500 units or more, ${share} of real prices were above the range, not 25%.`;
+      assert.equal(text.includes(line), quantity >= 500);
+      const notes = warnings(m, quantity, range(m, quantity), study, speak(pt));
+      assert.equal(notes.includes(line), quantity >= 500);
+      assert.ok(
+        text.includes(
+          pt ? "Isso não prova a causa." : "This is not proof of cause.",
+        ),
+      );
+    }
+});
+
 test("small quantities get the share of real prices above the range", () => {
   const m = find("268856-comprimido");
   const note = (quantity, pt = false) =>
@@ -227,8 +269,8 @@ test("the figures quoted on the page hold together", () => {
   );
   const market = study["no seller"];
   assert.ok(
-    market["other purchases, items matched by text (added after a review)"]
-      .purchases < market["purchases drawn"],
+    market["other items, matched by text (added after a review)"].purchases <
+      market["purchases drawn"],
   );
   const rows = readFileSync("data/medicine-reference-check.csv", "utf8")
     .trim()

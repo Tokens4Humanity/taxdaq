@@ -475,7 +475,7 @@ def main():
     keep("no seller", {
         "purchases to draw from": pool, "purchases drawn": len(items), "what the replies had": why,
         "first sample, items with a catalog code": no_seller(t, [c for c in cases if c["way"] == "code"]),
-        "other purchases, items matched by text (added after a review)": no_seller(t, [c for c in cases if c["way"] == "text"]),
+        "other items, matched by text (added after a review)": no_seller(t, [c for c in cases if c["way"] == "text"]),
     })
     keep("estimate against the price paid (larger sample, added after a review)", estimate_of_sold(t, items, chosen, answers, simple))
     OUT.write_text(json.dumps(result, ensure_ascii=False, indent=1) + "\n")

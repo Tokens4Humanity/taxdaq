@@ -92,7 +92,7 @@ The price bands use the plain median, which is known before the purchase. On the
 
 ### A low estimate and no seller
 
-We drew 1,200 purchases at random and asked for all their items, sold or not. Most replies could not be used at first: 935 had no catalog code on any item, 89 had only secret estimates and 7 were empty. The first result came from only 138 purchases by 102 buyers. Then we matched the other items by their text. A text stands for a catalog code when at least 90% of the known items with that text have it. This gave 497 other purchases by 267 buyers. The page uses this larger sample.
+We drew 1,200 purchases at random and asked for all their items, sold or not. Most replies could not be used at first: 935 had no catalog code on any item, 89 had only secret estimates and 7 were empty. The first result came from only 138 purchases by 102 buyers. Then we matched the other items by their text. A text stands for a catalog code when at least 90% of the known items with that text have it. This gave 9,158 other items, from 497 purchases by 267 buyers. 11 of these purchases are also in the first sample, with different items. The page uses this larger sample.
 
 | Estimate ÷ our middle price | Items | No seller, 497 purchases (95% range) | Paid ÷ our middle price | No seller, first 138 purchases |
 | --------------------------- | ----: | -----------------------------------: | ----------------------: | -----------------------------: |
@@ -165,6 +165,7 @@ For these 46 the page gives no ceiling verdict and says that we may have missed 
 - The plan joined ceilings through the Anvisa registrations in BPS. Those cover few medicines, so we also match by name, strength and form. The registrations teach us which name on the list is which.
 - "Buyers equal", "cities only" and the paired comparison with the plain median are extra checks. We added the last one after the first run.
 - After an outside review we added the tables by size and kind of purchase, the places where the plain median wins, the larger samples for estimates, and the lower side of the money table. We took the money figure off the page.
+- We reworded one sentence of the plan, on the open data for estimates, because the project's language check misread it. The meaning is the same.
 
 ## Prior work
 
@@ -191,8 +192,12 @@ A brief search found no public tool that tests its medicine price range on later
 
 **Can we reuse them?** Two official texts matter, and they do not say the same.
 
-- [Decree 8.777/2016](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2016/decreto/d8777.htm), art. 4: "Os dados disponibilizados pelo Poder Executivo federal e as informações de transparência ativa são de livre utilização pelos Poderes Públicos e pela sociedade." In short, data released by the federal executive are free to use. [Law 14.129/2021](https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/l14129.htm), art. 29, is similar.
+- [Decree 8.777/2016](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2016/decreto/d8777.htm), art. 4, is quoted below. In short, data released by the federal executive are free to use. [Law 14.129/2021](https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/l14129.htm), art. 29, is similar.
 - The [Compras.gov.br](https://www.gov.br/compras/pt-br), [Ministry of Health](https://www.gov.br/saude/pt-br/acesso-a-informacao/banco-de-precos) and [Anvisa](https://www.gov.br/anvisa/pt-br/assuntos/medicamentos/cmed/precos) pages say in the footer that all content of the site is under [Creative Commons BY-ND 3.0](https://creativecommons.org/licenses/by-nd/3.0/deed.pt_BR), which does not allow adapted versions. We do not know if this reaches the data.
+
+Decree 8.777/2016, art. 4:
+
+> Os dados disponibilizados pelo Poder Executivo federal e as informações de transparência ativa são de livre utilização pelos Poderes Públicos e pela sociedade.
 
 We credit the three sources and publish only figures derived from them, plus record numbers. Please confirm the terms before publishing.
 
