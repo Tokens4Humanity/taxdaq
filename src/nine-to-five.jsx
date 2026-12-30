@@ -828,22 +828,25 @@ function Explained({ countries, omitted }) {
       codes.map((k) => names[k].name).sort((a, b) => a.localeCompare(b, lang)),
     );
   const count = Object.keys(countries).length;
-  const apart = Object.keys(omitted).filter(
-    (k) => omitted[k].reason === "outlook",
-  );
+  const left = (outlook) =>
+    list(
+      Object.keys(omitted).filter(
+        (k) => (omitted[k].reason === "outlook") === outlook,
+      ),
+    );
   return (
     <Note>
       <p>
         {t(
-          "Each line around the coin is one minute, or 1/480 of a year’s GDP. No tax pays for the function beside it. Spending is compared with GDP, not taken out of it: pensions and interest go to people and lenders, who can spend them again. Interest is gross and includes the part that makes up for inflation. For the tax on your own pay, see ",
-          "Cada traço em volta da moeda é um minuto, ou 1/480 do PIB de um ano. Nenhum tributo paga a função ao lado dele. O gasto é comparado com o PIB, não descontado dele: aposentadorias e juros vão para pessoas e credores, que podem gastá-los de novo. Os juros são brutos e incluem a parte que repõe a inflação. Para o imposto sobre a sua renda, veja ",
+          `Each line around the coin is one minute, or 1/480 of a year’s GDP. The outer line shows how far each source of money reaches, not which function it pays for. Spending is compared with GDP, not taken out of it: pensions and interest go to people and lenders, who can spend them again. GDP can also be far from what residents earn: it is higher in ${names.IE.name} and lower in ${names.KI.name}. Interest is gross and includes the part that makes up for inflation. For the tax on your own pay, see `,
+          `Cada traço em volta da moeda é um minuto, ou 1/480 do PIB de um ano. A linha externa mostra até onde vai cada fonte de dinheiro, não qual função ela paga. O gasto é comparado com o PIB, não descontado dele: aposentadorias e juros vão para pessoas e credores, que podem gastá-los de novo. O PIB também pode ficar longe da renda dos moradores: é maior que ela na ${names.IE.name} e menor em ${names.KI.name}. Os juros são brutos e incluem a parte que repõe a inflação. Para o imposto sobre a sua renda, veja `,
         )}
         <a href={url("/my-taxes")}>{t("My Taxes", "Meus impostos")}</a>.
       </p>
       <p>
         {t(
-          `The ${count} clocks are the countries with a complete IMF table by function for all levels of government, in 2024 or in the year marked ’23 or ’22. We leave out ${list(apart)} because that account differs by more than 20 minutes from the IMF outlook that sets TAXDAQ’s totals. ≈ marks a difference of ${doubt} to 20 minutes, or functions we scaled by more than 5% to reach the total.`,
-          `Os ${count} relógios são os países com tabela completa do FMI por função para todas as esferas de governo, em 2024 ou no ano marcado como ’23 ou ’22. Deixamos de fora ${list(apart)} porque essa conta difere em mais de 20 minutos do relatório do FMI que define os totais do TAXDAQ. ≈ marca uma diferença de ${doubt} a 20 minutos, ou funções ajustadas em mais de 5% para chegar ao total.`,
+          `The ${count} clocks are the countries with a complete IMF table by function for all levels of government, in 2024 or in the year marked ’23 or ’22. Most countries have none since 2022, including ${list(["EG", "IN", "MX"])}. We also leave out ${left(true)} because that account differs by more than 20 minutes from the IMF outlook that sets TAXDAQ’s totals, and ${left(false)} because their IMF figures do not fit together. ≈ marks a difference of ${doubt} to 20 minutes, or functions we scaled by more than 5% to reach the total.`,
+          `Os ${count} relógios são os países com tabela completa do FMI por função para todas as esferas de governo, em 2024 ou no ano marcado como ’23 ou ’22. A maioria dos países não tem essa tabela desde 2022, entre eles ${list(["EG", "IN", "MX"])}. Também deixamos de fora ${left(true)} porque essa conta difere em mais de 20 minutos do relatório do FMI que define os totais do TAXDAQ, e ${left(false)} porque seus próprios números no FMI não batem. ≈ marca uma diferença de ${doubt} a 20 minutos, ou funções ajustadas em mais de 5% para chegar ao total.`,
         )}{" "}
         <External href={method}>
           {t("Method & sources", "Método e fontes")}
