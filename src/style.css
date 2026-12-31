@@ -4889,6 +4889,14 @@ body:has(.sal-audit[open]) {
 .med-found button:focus-visible {
   background: #ffffff09;
 }
+.med-pending,
+.med-salt {
+  color: var(--dim);
+  line-height: 1.55;
+}
+.med-salt {
+  margin: 14px 0 0;
+}
 .med-none {
   padding: 12px 10px;
   color: var(--dim);

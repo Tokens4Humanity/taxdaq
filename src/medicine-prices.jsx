@@ -8,6 +8,7 @@ import {
   copied,
   digits,
   enoughBuyers,
+  lookup,
   place,
   priceTyped,
   range,
@@ -15,7 +16,6 @@ import {
   recordLink,
   regions,
   rowsLink,
-  search,
   unitCount,
   unitName,
   unsold,
@@ -80,9 +80,11 @@ function Tool() {
         const query = new URLSearchParams(location.search);
         const asked = list.find((m) => m.id === query.get("medicine"));
         const first = asked ?? list.find((m) => m.id === example) ?? list[0];
+        const gone = query.get("medicine") && !asked;
         const quantity = Number(query.get("quantity"));
         setData({ ...raw, list });
-        setId(first.id);
+        // An old link must not show the price of another medicine.
+        setId(gone ? null : first.id);
         setAmount(num(quantity > 0 ? quantity : typical(first)));
         if (Object.hasOwn(regions, query.get("region")))
           setRegion(query.get("region"));
@@ -101,11 +103,13 @@ function Tool() {
   }
 
   const medicine = data?.list.find((m) => m.id === id);
-  const found = useMemo(
-    () => (data && text ? search(data.list, text) : []),
+  const { found, noSalt } = useMemo(
+    () => lookup(data?.list ?? [], text),
     [data, text],
   );
-  const nothing = data && text.trim() && !found.length;
+  // Text in the search box means the next medicine is not chosen yet. The old
+  // price and its copy button must not stay on the page.
+  const pending = data && text.trim();
   const quantity = parse(amount);
   useEffect(() => {
     if (!medicine || !(quantity > 0)) return;
@@ -121,7 +125,7 @@ function Tool() {
     <section className="med-tool" aria-label={t("Price finder", "Consulta")}>
       <div className="panel med-ask">
         <Finder
-          {...{ medicine, text, setText, found }}
+          {...{ medicine, text, setText, found, noSalt }}
           choose={(m) => {
             setText("");
             setId(m.id);
@@ -130,7 +134,7 @@ function Tool() {
           }}
         />
         <label>
-          {medicine
+          {medicine && !pending
             ? t(
                 `Quantity (unit: ${unitName(medicine.unit, false)})`,
                 `Quantidade (unidade: ${unitName(medicine.unit, true)})`,
@@ -176,11 +180,25 @@ function Tool() {
               {t("Try again", "Tentar de novo")}
             </button>
           </p>
-        ) : nothing ? (
+        ) : pending && found.length ? (
+          <p className="med-pending">
+            {t(
+              "Choose a medicine from the list to see its price.",
+              "Escolha um remédio da lista para ver o preço.",
+            )}
+          </p>
+        ) : pending ? (
           <p className="med-none">
             {t(
               `We have no range for “${text.trim()}”. Search by the active substance, not the brand. Try the name alone, without the strength. If fewer than 5 public buyers bought it in 12 months, we give no range.`,
               `Não temos faixa para “${text.trim()}”. Busque pelo princípio ativo, não pela marca. Tente só o nome, sem a dose. Se menos de 5 compradores públicos compraram em 12 meses, não mostramos faixa.`,
+            )}
+          </p>
+        ) : data && !medicine ? (
+          <p>
+            {t(
+              "The medicine in this link has no range now. Search for it above.",
+              "O remédio deste link não tem faixa agora. Busque de novo acima.",
             )}
           </p>
         ) : !medicine ? (
@@ -189,6 +207,7 @@ function Tool() {
           <p>{t("Type a quantity.", "Digite uma quantidade.")}</p>
         ) : (
           <Result
+            key={[medicine.id, quantity, region].join()}
             {...{ data, medicine, quantity, region }}
             paid={priceTyped(paid, pt)}
           />
@@ -198,7 +217,7 @@ function Tool() {
   );
 }
 
-function Finder({ medicine, text, setText, found, choose }) {
+function Finder({ medicine, text, setText, found, noSalt, choose }) {
   const { t, pt, num } = useText();
   const id = useId();
   return (
@@ -214,12 +233,20 @@ function Finder({ medicine, text, setText, found, choose }) {
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && found.length) {
+            if (e.key === "Enter" && found.length && !noSalt) {
               choose(found[0]);
             }
           }}
         />
       </div>
+      {noSalt && (
+        <p className="med-salt">
+          {t(
+            "We found no range with this salt. These have the same name without it. Check the salt before you choose.",
+            "Não achamos faixa com este sal. Estes têm o mesmo nome, sem ele. Confira o sal antes de escolher.",
+          )}
+        </p>
+      )}
       {text.trim() ? (
         <ul className="med-found">
           {found.map((m) => (
@@ -252,13 +279,20 @@ function Result({ data, medicine, quantity, region, paid }) {
   const say = useText();
   const { t, pt, num, price, date, money } = say;
   const [done, setDone] = useState(false);
+  const [refused, setRefused] = useState(false);
   const fair = range(medicine, quantity, data.regions[region] ?? 0);
   const unit = unitName(medicine.unit, pt);
   const { ceiling } = medicine;
   const where = place(paid, fair, ceilingHolds(medicine, fair) && ceiling);
   async function copy() {
     const text = copied(medicine, quantity, region, data, study, say);
-    await navigator.clipboard.writeText(text + " " + location.href);
+    try {
+      await navigator.clipboard.writeText(text + " " + location.href);
+    } catch {
+      setRefused(true);
+      return;
+    }
+    setRefused(false);
     setDone(true);
     setTimeout(() => setDone(false), 2500);
   }
@@ -367,6 +401,14 @@ function Result({ data, medicine, quantity, region, paid }) {
           {t("Compras.gov.br rows (CSV)", "Itens do Compras.gov.br (CSV)")}
         </a>
       </div>
+      {refused && (
+        <p className="med-warn">
+          {t(
+            "The browser did not let us copy. Select the text on the page instead.",
+            "O navegador não deixou copiar. Selecione o texto da página.",
+          )}
+        </p>
+      )}
       <p>
         <small>
           {t(

@@ -7,6 +7,7 @@ import {
   copied,
   digits,
   enoughBuyers,
+  lookup,
   place,
   priceTyped,
   range,
@@ -73,6 +74,65 @@ test("search works with English and Portuguese names, accents and glued strength
   assert.deepEqual(search(list, "  "), []);
   assert.deepEqual(search(list, "xyzzy"), []);
   assert.deepEqual(search(list, "Kadcyla"), []);
+});
+
+test("search finds a medicine by its usual name, with the salt first", () => {
+  const all = (text, name) => {
+    const { found, noSalt } = lookup(list, text);
+    assert.ok(found.length, text);
+    assert.equal(noSalt, false, text);
+    for (const m of found) assert.match(m.name, name, text);
+  };
+  all("cloridrato de metformina 850 mg", /^Metformina cloridrato.*\b850 mg/);
+  all("maleato de enalapril", /^Enalapril maleato/);
+  all("besilato de anlodipino", /^Anlodipino besilato/);
+  all("succinato de metoprolol", /^Metoprolol, sal succinato/);
+  all("metformin hydrochloride", /^Metformina cloridrato/);
+  all("losartan potassium 50 mg", /^Losartana potássica.*\b50\b/);
+  assert.match(
+    search(list, "sulfato de magnésio heptaidratado")[0].name,
+    /^Sulfato de magnésio/,
+  );
+  all("metformina850mg", /^Metformina cloridrato.*\b850 mg/);
+  all("metformin hcl", /^Metformina cloridrato/);
+  all("penicilina g benzatina", /^Benzilpenicilina/);
+  all("vitamina e", /^Racealfatocoferol/);
+  // The strength still has to match.
+  assert.deepEqual(search(list, "cloridrato de metformina 85 mg"), []);
+});
+
+test("no text in the search box breaks the page", () => {
+  for (const text of [
+    "constructor",
+    "__proto__",
+    "(((",
+    "\\",
+    "[a-z",
+    "💊",
+    "%",
+  ])
+    assert.ok(Array.isArray(search(list, text)), text);
+});
+
+test("every medicine is found by its own name and strength", () => {
+  for (const m of list) {
+    const own = m.name.split(", ").slice(0, 2).join(" ");
+    assert.ok(search(list, own, Infinity).includes(m), own);
+  }
+});
+
+test("a salt the catalog leaves out is reported, and never becomes another medicine", () => {
+  const { found, noSalt } = lookup(list, "cloridrato de fluoxetina 20 mg");
+  assert.equal(noSalt, true);
+  for (const m of found) assert.match(m.name, /^Fluoxetina, 20 mg/);
+  assert.equal(lookup(list, "fluoxetina").noSalt, false);
+  // Without the salt nothing is left to look for.
+  assert.deepEqual(search(list, "sulfato de cálcio"), []);
+  assert.match(
+    search(list, "cloreto de cálcio di-hidratado")[0].name,
+    /^Cloreto de cálcio/,
+  );
+  assert.match(search(list, "calcitriol")[0].name, /^Calcitriol/);
 });
 
 test("a strength must match in full: 5 mg never finds 50 mg", () => {

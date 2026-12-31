@@ -67,16 +67,41 @@ const other = {
   adrenalina: "epinefrina",
   adrenaline: "epinefrina",
   noradrenalina: "norepinefrina",
+  isofana: "nph",
 };
-const phrases = {
+// English names of salts. A cut ending finds both forms in the catalog.
+const englishSalts = {
+  hydrochloride: "cloridrato",
+  dihydrochloride: "dicloridrato",
+  hydrobromide: "bromidrato",
+  chloride: "cloreto",
+  bromide: "brometo",
+  tartrate: "tartarato",
+  ferrous: "ferroso",
+  sodium: "sodi",
+  potassium: "potassi",
+  calcium: "calci",
+  magnesium: "magnesi",
+  hcl: "cloridrato",
+};
+const names = new Map(Object.entries({ ...other, ...englishSalts }));
+const links = /^(de|do|da|dos|das|e|com|of|and|with)$/;
+// Salts, metals and water, as key() writes them. Alone they name no medicine.
+const salt =
+  /^((hemi|mono|di|bi|tri)?(cloridrat|bromidrat|hidrobromet|maleat|besilat|mesilat|tosilat|sulfat|sucinat|tartarat|hidrogenotartarat|fumarat|citrat|fosfat|acetat|nitrat|oxalat|xinafoat|furoat|propionat|pidolat|lactat|gluconat|pamoat|benzoat|carbonat|cloret|bromet)o?|(sodi|potasi|calci|magnesi)[oc]?|zinco?)$/;
+const water = /dratad[oa]?$|^(hemi|mono|di|tri)$/;
+const phrases = Object.entries({
   "soro fisiologico": "cloreto sodio 0,9",
-  "vitamina c": "acido ascorbico",
-  "vitamin c": "acido ascorbico",
-};
+  "penicilina g": "benzilpenicilina",
+  "penicillin g": "benzilpenicilina",
+  "vitamin[a]? c": "acido ascorbico",
+  "vitamin[a]? e": "racealfatocoferol",
+}).map(([from, to]) => [new RegExp(`\\b${from}\\b`), to]);
 export function key(text) {
   return normalize(text)
     .replace(/(\d)[.,](\d{1,2})(?!\d)/g, "$1,$2")
     .replace(/(\d)([a-z])/g, "$1 $2")
+    .replace(/([a-z]{4})(\d)/g, "$1 $2")
     .replace(/[a-z]+/g, (word) =>
       word
         .replace(/ph/g, "f")
@@ -90,32 +115,68 @@ export function key(text) {
     );
 }
 
-export function search(list, text, limit = 8) {
-  const plain = normalize(text).replace(/\s+/g, " ");
-  const words = key(
-    (phrases[plain] ?? plain).replace(/[a-z]+/g, (word) => other[word] ?? word),
-  )
+// A comma stays only inside a number: "0,5" is one word, "3350," is not.
+const tokens = (text) =>
+  text
+    .replace(/,(?!\d)/g, " ")
     .split(/[^a-z0-9,]+/)
-    .filter(Boolean)
-    // An ending can differ: omeprazole, omeprazol.
-    .map((w) => (w.length > 5 ? w.replace(/[aeo]$/, "") : w));
+    .filter(Boolean);
+
+function terms(text) {
+  let plain = normalize(text).replace(/\s+/g, " ").trim();
+  for (const [from, to] of phrases) plain = plain.replace(from, to);
+  const words = tokens(
+    key(plain.replace(/[a-z]+/g, (word) => names.get(word) ?? word)),
+  );
+  // The catalog writes "metformina cloridrato", people write
+  // "cloridrato de metformina".
+  const named = words.filter((w) => !links.test(w));
+  // An ending can differ: omeprazole, omeprazol.
+  return (named.length ? named : words).map((w) =>
+    w.length > 5 ? w.replace(/[aeo]$/, "") : w,
+  );
+}
+
+function matching(list, words) {
   if (!words.length) return [];
+  const main = words.filter((w) => /^[a-z]/.test(w) && !salt.test(w));
+  const starts = (m) =>
+    (main.length ? main : words).some((w) => m.key.startsWith(w));
   return list
     .filter((m) => {
-      const own = m.key.split(/[^a-z0-9,]+/);
+      const own = tokens(m.key);
       return words.every((w) =>
         own.some((o) => (/^\d/.test(w) ? o === w : o.startsWith(w))),
       );
     })
     .sort(
       (a, b) =>
-        b.key.startsWith(words[0]) - a.key.startsWith(words[0]) ||
+        starts(b) - starts(a) ||
         // The medicine alone before its combinations with others.
         a.key.includes("asociad") - b.key.includes("asociad") ||
         b.buyers - a.buyers,
-    )
-    .slice(0, limit);
+    );
 }
+
+// Often the catalog leaves the water or the salt out. If the full name finds
+// nothing, look without them. Another salt can be another medicine, so the page
+// has to say when the salt was left out.
+export function lookup(list, text, limit = 8) {
+  const words = terms(text);
+  const dry = words.filter((w) => !water.test(w));
+  const bare = dry.filter((w) => !salt.test(w));
+  for (const [tried, noSalt] of [
+    [words, false],
+    [dry, false],
+    [bare.some((w) => /^[a-z]{3}/.test(w)) ? bare : [], true],
+  ]) {
+    const found = matching(list, tried).slice(0, limit);
+    if (found.length) return { found, noSalt };
+  }
+  return { found: [], noSalt: false };
+}
+
+export const search = (list, text, limit) => lookup(list, text, limit).found;
 
 // The middle half of prices for this quantity. Outside the quantities seen we
 // use the nearest one seen, because nothing supports a wider guess.
