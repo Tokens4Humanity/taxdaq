@@ -30,6 +30,8 @@ Brazil’s independent counter comparison uses the Impostômetro national
 estimate published by Associação Comercial de São Paulo (ACSP).
 Corruption case records come from the StAR Asset Recovery Watch of the World
 Bank and UNODC and from the official records linked in data/cases.json.
+Leniency agreement records come from the panel and the list of agreements of
+Brazil’s Controladoria-Geral da União (CGU) as linked in data/leniency.json.
 Municipal procurement pilot records come from Brazil’s Portal Nacional de
 Contratações Públicas (PNCP) and the Tribunal de Contas do Estado de São Paulo
 (TCESP) as linked in data/procurement-prices.json.
