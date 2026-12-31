@@ -32,11 +32,13 @@ For the 2026 release, 182 clocks have IMF nominal GDP forecasts. Seven additiona
 
 [Public Outcomes](https://taxdaq.org/public-outcomes?country=BR) asks what the spending changed. It compares spending per person on health, education and public safety with life expectancy, PISA mathematics scores and homicides in countries with a similar income. For Brazil and the US, it also shows how much of 2025 spending became new public assets, counts official program reviews and writes a freedom of information request. The text stays in the browser and the visitor sends it on the government’s site. The [method note](research/public-outcomes.md) lists sources and limits.
 
+[Medicine prices](https://taxdaq.org/medicine-prices) answers what a medicine should cost. Type a medicine and a quantity to see the price range public buyers in Brazil paid in the last 12 months. It covers 2,681 pairs of medicine and package. The [study](research/medicine-reference.md) tests the range on later purchases and shows which buyers it serves badly. Run `python3 scripts/medicine-reference.py` to refresh the file.
+
 The initial extract covers 189 clocks. 141 have OECD category detail. Missing values are separate from reported zeroes. International indicators cover 1990 through 2025 where available. Comparative rankings use same-year pairs, unweighted Pearson correlation and adjustable peer percentiles. The profiles cover selected historical changes and local tax scenarios. They are educational and cannot determine individual liabilities.
 
 - [US](research/US.md) · [Canada](research/CA.md) · [Mexico](research/MX.md) · [Brazil](research/BR.md) · [Public Outcomes](research/public-outcomes.md) · [Votes on taxes](research/votes.md)
 - [Data sources and assumptions](https://taxdaq.org/sources) · [Series URLs](data/sources.json)
-- [Corruption cases, first check](research/cases.md) · [Leniency agreements, agreed and paid](research/leniency.md) · [Neighboring-city schools, first check](research/education-peers.md) · [Medicine price benchmark, first check](research/procurement-prices.md) · [Town populations and the FPM transfer, first check](research/fpm-thresholds.md) · [Which school works will be late, first check](research/school-works.md)
+- [Corruption cases, first check](research/cases.md) · [Leniency agreements, agreed and paid](research/leniency.md) · [Neighboring-city schools, first check](research/education-peers.md) · [Medicine price benchmark, first check](research/procurement-prices.md) and [national reference](research/medicine-reference.md) · [Town populations and the FPM transfer, first check](research/fpm-thresholds.md) · [Which school works will be late, first check](research/school-works.md)
 - [Search the site](https://taxdaq.org/sitemap) · [Crawler sitemap](https://taxdaq.org/sitemap.xml)
 
 ## Run locally

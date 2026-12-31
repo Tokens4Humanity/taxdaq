@@ -47,6 +47,7 @@ const titles = {
   "/countries": "Global tax rankings and world map",
   "/correlation": "Efficiency",
   "/history": "History of taxation and temporary taxes",
+  "/medicine-prices": "What public buyers in Brazil pay for medicines",
   "/sources": "Tax data sources and methodology",
 };
 const boot = new Set();
