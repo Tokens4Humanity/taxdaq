@@ -365,7 +365,11 @@ function basis(r, { tr, money }) {
         " " +
         r.year +
         " " +
-        tr("(derived USD estimate, government coverage varies)")) +
+        tr(
+          r.source === "grd"
+            ? "(derived USD estimate, government coverage varies, may include taxes on oil and mining)"
+            : "(derived USD estimate, central government only, without most social contributions)",
+        )) +
     " · " +
     money(r.total, r.currency) +
     " " +

@@ -166,6 +166,10 @@ const served = async (code) => {
   const { clocks } = JSON.parse(await get("/api/feeds?country=" + code));
   return clocks[code].taxGDP.toFixed(2);
 };
+// React separates neighboring strings with empty comments.
+const page = async (path) => (await get(path)).replaceAll("<!-- -->", "");
+const live = async (path) =>
+  (await page(path)).match(/<a class="live"[^>]*><i><\/i>(.*?)<\/a>/)[1];
 
 test("the API serves the new figures over rows stored by the previous release", async () => {
   assert.equal(await served("RU"), "30.47");
@@ -190,4 +194,55 @@ test("the weekly refresh publishes after the change of year and size", async () 
   assert.deepEqual([RU.year, RU.source], [2023, "grd"]);
   assert.deepEqual([AE.year, AE.source], [2022, "grd"]);
   assert.equal(await served("RU"), "30.47");
+});
+
+test("the clock names the year and the coverage behind an older or narrower figure", async () => {
+  assert.equal(
+    await live("/countries/russia"),
+    "Live estimate · 2026 · 2023 data",
+  );
+  assert.equal(
+    await live("/pt-br/countries/russia"),
+    "Estimativa ao vivo · 2026 · dados de 2023",
+  );
+  assert.equal(
+    await live("/countries/lebanon"),
+    "Live estimate · 2026 · central government, 2024",
+  );
+  assert.equal(
+    await live("/pt-br/countries/lebanon"),
+    "Estimativa ao vivo · 2026 · governo central, 2024",
+  );
+  assert.equal(await live("/countries/germany"), "Live estimate · 2026");
+});
+
+test("rankings name the rows that cover the central government only", async () => {
+  const marked = async (path) =>
+    [
+      ...(await page(path)).matchAll(
+        /<button class="[^"]*">\d+<img[^>]*><span>([^<]*)<small[^>]*>([^<]*)<\/small>/g,
+      ),
+    ].map(([, name, note]) => name + note);
+  const english = await marked("/countries?country=RU&year=2024");
+  assert.equal(english.length, 15);
+  assert.ok(english.includes("Russia · central government"));
+  const portuguese = await marked("/pt-br/countries?country=RU&year=2024");
+  assert.ok(portuguese.includes("Rússia · governo central"));
+  assert.deepEqual(
+    await marked("/countries?country=RU&year=2024&indicator=workerDays"),
+    [],
+  );
+});
+
+test("the sources page says what each fallback series covers", async () => {
+  const basis = async (path) =>
+    (await page(path)).match(/<section class="base"[^]*?<\/section>/)[0];
+  assert.match(
+    await basis("/sources?country=LB"),
+    /World Bank tax-to-GDP ratio × nominal GDP in 2024 \(derived USD estimate, central government only, without most social contributions\)/,
+  );
+  assert.match(
+    await basis("/sources?country=AE"),
+    /UNU-WIDER tax-to-GDP ratio × nominal GDP in 2022 \(derived USD estimate, government coverage varies, may include taxes on oil and mining\)/,
+  );
 });

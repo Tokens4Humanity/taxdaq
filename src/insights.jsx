@@ -159,7 +159,7 @@ function useSeries(code) {
     tesouro: tr("National Treasury"),
     oecd: tr("OECD"),
     grd: "UNU-WIDER",
-    taxwb: tr("World Bank"),
+    taxwb: tr("World Bank") + ", " + tr("central government"),
   }[series.tax?.source];
   const chooser = code === "BR" && (
     <Switch
