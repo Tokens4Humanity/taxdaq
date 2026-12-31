@@ -36,4 +36,7 @@ Contratações Públicas (PNCP) and the Tribunal de Contas do Estado de São Pau
 Neighboring-city school comparison records come from Brazil’s National Treasury
 (SICONFI), IBGE (Censo Escolar and Censo 2022) and INEP (IDEB, SAEB, INSE and
 educational indicators) as linked in data/education-peers.json.
+Municipal populations near transfer thresholds come from IBGE, with coefficients from
+the Tribunal de Contas da União (TCU) and payments from Brazil’s National Treasury,
+as linked in data/fpm-thresholds.json.
  See /sources for series and methodology.
