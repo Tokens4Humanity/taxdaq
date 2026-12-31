@@ -30,6 +30,8 @@ Brazil’s independent counter comparison uses the Impostômetro national
 estimate published by Associação Comercial de São Paulo (ACSP).
 Corruption case records come from the StAR Asset Recovery Watch of the World
 Bank and UNODC and from the official records linked in data/cases.json.
+Leniency agreement records come from the panel and the list of agreements of
+Brazil’s Controladoria-Geral da União (CGU) as linked in data/leniency.json.
 Municipal procurement pilot records come from Brazil’s Portal Nacional de
 Contratações Públicas (PNCP) and the Tribunal de Contas do Estado de São Paulo
 (TCESP) as linked in data/procurement-prices.json.
@@ -40,4 +42,10 @@ The footers of these sites state CC BY-ND 3.0 for site content. See research/med
 Neighboring-city school comparison records come from Brazil’s National Treasury
 (SICONFI), IBGE (Censo Escolar and Censo 2022) and INEP (IDEB, SAEB, INSE and
 educational indicators) as linked in data/education-peers.json.
+Municipal populations near transfer thresholds come from IBGE, with coefficients from
+the Tribunal de Contas da União (TCU) and payments from Brazil’s National Treasury,
+as linked in data/fpm-thresholds.json.
+School works records come from SIMEC (FNDE), in dated copies kept by the team of
+Tá de Pé, Transparência Brasil, in repositories under GPL-3.0, as linked in
+data/school-works.json.
  See /sources for series and methodology.
