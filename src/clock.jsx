@@ -561,6 +561,7 @@ export function Clock({
   const fractions = yearFractions(periodData);
   const cur = r.currency;
   const base = r.basis ?? r;
+  const narrow = r.source === "taxwb";
   const value = amounts[period];
   const readable = magnitude(value, cur);
   const row = forecasts?.[year];
@@ -603,10 +604,6 @@ export function Clock({
             <a className="live" href={sources} title={tr("Method & sources")}>
               <i />
               {tr("Live estimate")} · {year}
-              {r.source === "taxwb"
-                ? " · " + tr("central government") + ", " + base.year
-                : base.year < year - 1 &&
-                  " · " + (pt ? "dados de " + base.year : base.year + " data")}
             </a>
           </div>
           <div
@@ -650,6 +647,13 @@ export function Clock({
               {row.proxy && (pt ? " · indireto" : " · indirect")}
               <Info size={13} />
             </a>
+          )}
+          {/* Figures come out one to two years late. An older share shows its year. */}
+          {(narrow || base.year < year - 2) && (
+            <p className="vintage">
+              {pt ? "Dados de " + base.year : base.year + " data"}
+              {narrow && ", " + tr("central government")}
+            </p>
           )}
           <Switch
             label={tr("Clock period")}

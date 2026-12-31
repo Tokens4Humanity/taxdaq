@@ -170,8 +170,11 @@ const served = async (code) => {
 };
 // React separates neighboring strings with empty comments.
 const page = async (path) => (await get(path)).replaceAll("<!-- -->", "");
-const live = async (path) =>
-  (await page(path)).match(/<a class="live"[^>]*><i><\/i>(.*?)<\/a>/)[1];
+const vintage = async (path) => {
+  const html = await page(path);
+  assert.match(html, /class="digits"/, path + " has a clock");
+  return html.match(/<p class="vintage">(.*?)<\/p>/)?.[1];
+};
 
 test("the API replaces stored rows from the previous release, except those the OECD updates", async () => {
   assert.equal(await served("RU"), "30.47");
@@ -201,23 +204,33 @@ test("the weekly refresh publishes after the change of year and size", async () 
 });
 
 test("the clock names the year and the coverage behind an older or narrower figure", async () => {
-  assert.equal(
-    await live("/countries/russia"),
-    "Live estimate · 2026 · 2023 data",
-  );
-  assert.equal(
-    await live("/pt-br/countries/russia"),
-    "Estimativa ao vivo · 2026 · dados de 2023",
-  );
-  assert.equal(
-    await live("/countries/lebanon"),
-    "Live estimate · 2026 · central government, 2024",
-  );
-  assert.equal(
-    await live("/pt-br/countries/lebanon"),
-    "Estimativa ao vivo · 2026 · governo central, 2024",
-  );
-  assert.equal(await live("/countries/germany"), "Live estimate · 2026");
+  for (const [path, note] of [
+    ["/countries/russia", "2023 data"],
+    ["/pt-br/countries/russia", "Dados de 2023"],
+    ["/countries/lebanon", "2024 data, central government"],
+    ["/pt-br/countries/lebanon", "Dados de 2024, governo central"],
+    // The OECD published 2025 for Germany and 2024 for Argentina.
+    ["/countries/germany", undefined],
+    ["/countries/argentina", undefined],
+  ])
+    assert.equal(await vintage(path), note, path);
+});
+
+test("a new year marks only the figures the usual publishing delay does not explain", async () => {
+  mock.timers.setTime(Date.UTC(2027, 0, 2, 12));
+  try {
+    for (const [path, note] of [
+      ["/countries/united-states", undefined],
+      ["/countries/brazil", undefined],
+      ["/countries/germany", undefined],
+      ["/countries/argentina", "2024 data"],
+      ["/countries/russia", "2023 data"],
+      ["/countries/saudi-arabia", "2024 data, central government"],
+    ])
+      assert.equal(await vintage(path), note, path);
+  } finally {
+    mock.timers.setTime(Date.UTC(2026, 11, 31, 12));
+  }
 });
 
 test("rankings name the rows that cover the central government only", async () => {
