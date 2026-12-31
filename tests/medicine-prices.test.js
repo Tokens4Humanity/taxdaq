@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import {
   bySize,
   ceilingHolds,
+  combined,
   copied,
   digits,
   enoughBuyers,
@@ -99,6 +100,23 @@ test("search finds a medicine by its usual name, with the salt first", () => {
   all("vitamina e", /^Racealfatocoferol/);
   // The strength still has to match.
   assert.deepEqual(search(list, "cloridrato de metformina 85 mg"), []);
+});
+
+test("a name found only in combinations is marked, so Enter does not choose it", () => {
+  for (const text of [
+    "enantato de estradiol",
+    "valerato de estradiol",
+    "acetato de betametasona",
+    "maleato de timolol",
+    "enantato de noretisterona",
+  ])
+    assert.equal(combined(search(list, text)[0]), true, text);
+  for (const text of [
+    "cloridrato de metformina 850 mg",
+    "maleato de enalapril",
+  ])
+    assert.equal(combined(search(list, text)[0]), false, text);
+  assert.ok(search(list, "fosfato dissódico de betametasona").length);
 });
 
 test("no text in the search box breaks the page", () => {

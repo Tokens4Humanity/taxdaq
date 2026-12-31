@@ -5,6 +5,7 @@ import { External, Note, Select, SourceList } from "./common.jsx";
 import {
   bySize,
   ceilingHolds,
+  combined,
   copied,
   digits,
   enoughBuyers,
@@ -233,7 +234,13 @@ function Finder({ medicine, text, setText, found, noSalt, choose }) {
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && found.length && !noSalt) {
+            // A combination, or another salt, needs a click.
+            if (
+              e.key === "Enter" &&
+              found.length &&
+              !noSalt &&
+              !combined(found[0])
+            ) {
               choose(found[0]);
             }
           }}

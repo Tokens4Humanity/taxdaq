@@ -88,7 +88,7 @@ const names = new Map(Object.entries({ ...other, ...englishSalts }));
 const links = /^(de|do|da|dos|das|e|com|of|and|with)$/;
 // Salts, metals and water, as key() writes them. Alone they name no medicine.
 const salt =
-  /^((hemi|mono|di|bi|tri)?(cloridrat|bromidrat|hidrobromet|maleat|besilat|mesilat|tosilat|sulfat|sucinat|tartarat|hidrogenotartarat|fumarat|citrat|fosfat|acetat|nitrat|oxalat|xinafoat|furoat|propionat|pidolat|lactat|gluconat|pamoat|benzoat|carbonat|cloret|bromet)o?|(sodi|potasi|calci|magnesi)[oc]?|zinco?)$/;
+  /^((hemi|mono|di|bi|tri)?(cloridrat|bromidrat|hidrobromet|maleat|besilat|mesilat|tosilat|sulfat|sucinat|tartarat|hidrogenotartarat|fumarat|citrat|fosfat|acetat|nitrat|oxalat|xinafoat|furoat|propionat|pidolat|lactat|gluconat|pamoat|benzoat|carbonat|cloret|bromet)o?|(di)?(sodi|potasi|calci|magnesi)[oc]?|zinco?)$/;
 const water = /dratad[oa]?$|^(hemi|mono|di|tri)$/;
 const phrases = Object.entries({
   "soro fisiologico": "cloreto sodio 0,9",
@@ -175,6 +175,10 @@ export function lookup(list, text, limit = 8) {
   }
   return { found: [], noSalt: false };
 }
+
+// A name can match two parts of a combination: "maleato de timolol" is not
+// timolol with brinzolamide.
+export const combined = (medicine) => /assoc|\+/i.test(medicine.name);
 
 export const search = (list, text, limit) => lookup(list, text, limit).found;
 
