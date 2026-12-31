@@ -1,6 +1,6 @@
 import React, { memo, useState } from "react";
 import { useLocale } from "./locale.js";
-import { historyFor, taxDays } from "./insights.js";
+import { historyFor, taxDays, worldBank } from "./insights.js";
 import { Switch } from "./common.jsx";
 
 function Trend({ rows, precision = 2, label }) {
@@ -159,7 +159,7 @@ function useSeries(code) {
     tesouro: tr("National Treasury"),
     oecd: tr("OECD"),
     grd: "UNU-WIDER",
-    taxwb: tr("World Bank") + ", " + tr("central government"),
+    taxwb: worldBank(code, tr),
   }[series.tax?.source];
   const chooser = code === "BR" && (
     <Switch

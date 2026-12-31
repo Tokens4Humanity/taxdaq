@@ -1,4 +1,4 @@
-import { indicator as get } from "./insights.js";
+import { indicator as get, partial, worldBank } from "./insights.js";
 import { useLocale } from "./locale.js";
 import React, { useState, useRef, useEffect } from "react";
 import { geoNaturalEarth1, geoPath } from "d3-geo";
@@ -73,14 +73,14 @@ function compare(k, y, tr) {
     {
       oecd: tr("OECD"),
       grd: "UNU-WIDER",
-      taxwb: tr("World Bank") + ", " + tr("central government"),
+      taxwb: worldBank(k, tr),
     }[get(k, y, "source")] || "—"
   );
 }
 // Measures built on total taxes cover less where only the World Bank reports.
 const central = (k, y, field) =>
   ["tax", "capita", "gdpDays", "effort"].includes(field) &&
-  get(k, y, "source") === "taxwb";
+  partial(k, get(k, y, "source"));
 function Coverage({ code, year, field }) {
   const { tr } = useLocale();
   return (

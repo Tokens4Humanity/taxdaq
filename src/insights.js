@@ -1,6 +1,12 @@
 import db from "../data/world.json" with { type: "json" };
 import brazil from "../data/BR.json" with { type: "json" };
 
+// The World Bank series covers the central government only. In Macao that is
+// the whole government, so nothing needs a mark there.
+export const partial = (code, source) => source === "taxwb" && code !== "MO";
+export const worldBank = (code, tr) =>
+  tr("World Bank") +
+  (partial(code, "taxwb") ? ", " + tr("central government") : "");
 export const taxDays = (rate) => (rate == null ? null : (365 * rate) / 100);
 export function indicator(k, y, field) {
   const row = db.data[k]?.[y];

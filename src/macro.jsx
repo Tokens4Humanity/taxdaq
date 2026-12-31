@@ -3,6 +3,7 @@ import React from "react";
 import { useLocale } from "./locale.js";
 import { counterAt, gdpToDate } from "./current.js";
 import { clockAmounts } from "./model.js";
+import { partial } from "./insights.js";
 
 export function ClockSources({
   code,
@@ -219,7 +220,7 @@ export function ClockSources({
             )}
           </>
         )}
-        <p>{basis(base, { tr, money })}</p>
+        <p>{basis(base, code, { tr, money })}</p>
         {ratio && (
           <p>
             {base.year} · {tr("Annual tax revenue")} ≈{" "}
@@ -338,7 +339,7 @@ export function ClockSources({
     </>
   );
 }
-function basis(r, { tr, money }) {
+function basis(r, code, { tr, money }) {
   if (r.source === "tesouro")
     return (
       tr(
@@ -368,7 +369,9 @@ function basis(r, { tr, money }) {
         tr(
           r.source === "grd"
             ? "(derived USD estimate, government coverage varies, may include taxes on oil and mining)"
-            : "(derived USD estimate, central government only, without most social contributions)",
+            : partial(code, r.source)
+              ? "(derived USD estimate, central government only, without most social contributions)"
+              : "(derived USD estimate, government coverage varies)",
         )) +
     " · " +
     money(r.total, r.currency) +

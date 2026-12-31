@@ -33,7 +33,7 @@ import {
 import { Flag, Switch, Note } from "./common.jsx";
 import { clockAmounts, time, yearFractions, ytdComparison } from "./model.js";
 import { revenueGap, procurementScenario } from "./gap.js";
-import { scenario } from "./insights.js";
+import { partial, scenario } from "./insights.js";
 import { gdpToDate } from "./current.js";
 import { rolling } from "./feed.js";
 export const tape = [
@@ -561,7 +561,7 @@ export function Clock({
   const fractions = yearFractions(periodData);
   const cur = r.currency;
   const base = r.basis ?? r;
-  const narrow = r.source === "taxwb";
+  const narrow = partial(code, r.source);
   const value = amounts[period];
   const readable = magnitude(value, cur);
   const row = forecasts?.[year];

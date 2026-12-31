@@ -212,6 +212,8 @@ test("the clock names the year and the coverage behind an older or narrower figu
     // The OECD published 2025 for Germany and 2024 for Argentina.
     ["/countries/germany", undefined],
     ["/countries/argentina", undefined],
+    // The government of Macao collects all of its taxes.
+    ["/countries/macao-sar-china", undefined],
   ])
     assert.equal(await vintage(path), note, path);
 });
@@ -225,6 +227,7 @@ test("a new year marks only the figures the usual publishing delay does not expl
       ["/countries/germany", undefined],
       ["/countries/argentina", "2024 data"],
       ["/countries/russia", "2023 data"],
+      ["/countries/macao-sar-china", "2024 data"],
       ["/countries/saudi-arabia", "2024 data, central government"],
     ])
       assert.equal(await vintage(path), note, path);
@@ -240,10 +243,12 @@ test("rankings name the rows that cover the central government only", async () =
         /<button class="[^"]*">\d+<img[^>]*><span>([^<]*)<small[^>]*>([^<]*)<\/small>/g,
       ),
     ].map(([, name, note]) => [name, note].join(": "));
+  // The World Bank is the source of 15 rows for 2024, Macao included.
   for (const field of ["tax", "capita", "gdpDays", "effort"]) {
     const english = await marked("/countries?year=2024&indicator=" + field);
     assert.ok(english.includes("Russia: central government"), field);
-    if (field === "tax") assert.equal(english.length, 15);
+    assert.ok(!english.some((row) => row.startsWith("Macao")), field);
+    if (field === "tax") assert.equal(english.length, 14);
   }
   const portuguese = await marked("/pt-br/countries?year=2024");
   assert.ok(portuguese.includes("Rússia: governo central"));
@@ -263,6 +268,11 @@ test("the sources page says what each fallback series covers", async () => {
   assert.match(
     await basis("/sources?country=AE"),
     /UNU-WIDER tax-to-GDP ratio × nominal GDP in 2022 \(derived USD estimate, government coverage varies, may include taxes on oil and mining\)/,
+  );
+  // The government of Macao collects all of its taxes.
+  assert.match(
+    await basis("/sources?country=MO"),
+    /World Bank tax-to-GDP ratio × nominal GDP in 2024 \(derived USD estimate, government coverage varies\)/,
   );
 });
 
