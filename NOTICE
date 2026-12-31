@@ -39,4 +39,7 @@ educational indicators) as linked in data/education-peers.json.
 Municipal populations near transfer thresholds come from IBGE, with coefficients from
 the Tribunal de Contas da União (TCU) and payments from Brazil’s National Treasury,
 as linked in data/fpm-thresholds.json.
+School works records come from SIMEC (FNDE), in dated copies kept by the team of
+Tá de Pé, Transparência Brasil, in repositories under GPL-3.0, as linked in
+data/school-works.json.
  See /sources for series and methodology.
