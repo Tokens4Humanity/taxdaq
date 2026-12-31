@@ -85,10 +85,7 @@ function Coverage({ code, year, field }) {
   const { tr } = useLocale();
   return (
     central(code, year, field) && (
-      <>
-        {" · "}
-        <small className="coverage">{tr("central government")}</small>
-      </>
+      <small className="coverage">{tr("central government")}</small>
     )
   );
 }

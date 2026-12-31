@@ -239,14 +239,16 @@ test("rankings name the rows that cover the central government only", async () =
       ...(await page(path)).matchAll(
         /<button class="[^"]*">\d+<img[^>]*><span>([^<]*)<small[^>]*>([^<]*)<\/small>/g,
       ),
-    ].map(([, name, note]) => name + note);
-  const english = await marked("/countries?country=RU&year=2024");
-  assert.equal(english.length, 15);
-  assert.ok(english.includes("Russia · central government"));
-  const portuguese = await marked("/pt-br/countries?country=RU&year=2024");
-  assert.ok(portuguese.includes("Rússia · governo central"));
+    ].map(([, name, note]) => [name, note].join(": "));
+  for (const field of ["tax", "capita", "gdpDays", "effort"]) {
+    const english = await marked("/countries?year=2024&indicator=" + field);
+    assert.ok(english.includes("Russia: central government"), field);
+    if (field === "tax") assert.equal(english.length, 15);
+  }
+  const portuguese = await marked("/pt-br/countries?year=2024");
+  assert.ok(portuguese.includes("Rússia: governo central"));
   assert.deepEqual(
-    await marked("/countries?country=RU&year=2024&indicator=workerDays"),
+    await marked("/countries?year=2024&indicator=workerDays"),
     [],
   );
 });
