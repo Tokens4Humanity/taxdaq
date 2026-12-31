@@ -4830,3 +4830,87 @@ body:has(.sal-audit[open]) {
     gap: 8px;
   }
 }
+
+/* The arithmetic behind one figure, opened from an info button. */
+.explain dl {
+  margin: 0;
+}
+.explain dt {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+.explain dt i {
+  flex: 0 0 12px;
+  color: var(--dim);
+  font: 14px/1.45 var(--mono);
+}
+.explain dd {
+  flex: none;
+  max-width: 55%;
+  margin: 0;
+  color: var(--fg);
+  text-align: right;
+  overflow-wrap: anywhere;
+  font: 14px/1.45 var(--mono);
+}
+.explain .audit-rows > div {
+  align-items: baseline;
+}
+.explain .subtotal {
+  color: var(--dim);
+}
+.explain .audit-rows > .audit-result {
+  align-items: center;
+  padding: 12px;
+  border-top: 0;
+  color: var(--gold);
+}
+.explain .audit-result dd {
+  color: inherit;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+}
+.explain p {
+  color: #bfc6ce;
+}
+.explain footer {
+  align-items: flex-start;
+}
+.explain a {
+  color: var(--gold);
+}
+.explained,
+.gdp-line {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.gdp-line {
+  align-items: flex-end;
+}
+.headline .sal-info {
+  margin-left: 8px;
+  letter-spacing: 0;
+}
+@media (max-width: 540px) {
+  .explain dd,
+  .explain dt i {
+    font-size: 13px;
+  }
+  .explain .audit-result dd {
+    font-size: 16px;
+  }
+}
+/* A finger needs more room than the icon takes. */
+@media (pointer: coarse) {
+  .sal-info {
+    position: relative;
+  }
+  .sal-info::after {
+    content: "";
+    position: absolute;
+    inset: -8px;
+  }
+}
