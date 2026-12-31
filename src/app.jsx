@@ -21,6 +21,7 @@ import {
 } from "./profiles.jsx";
 import { Countries, Correlation, Efficiency } from "./explore.jsx";
 import { Debt } from "./debt.jsx";
+import { NineToFive } from "./nine-to-five.jsx";
 import { PublicOutcomes } from "./public-outcomes.jsx";
 import { SalaryComparison } from "./salary.jsx";
 import { Installments } from "./installments.jsx";
@@ -41,6 +42,7 @@ export const pages = {
   "/salary": SalaryComparison,
   "/installments": Installments,
   "/spending": Spending,
+  "/nine-to-five": NineToFive,
   "/debt": Debt,
   "/countries": Countries,
   "/correlation": Correlation,
@@ -54,6 +56,7 @@ export const routeNames = {
   ...nav,
   "/history": "History",
   "/spending": "Spending",
+  "/nine-to-five": "Public spending, 9 to 5",
   "/sitemap": "Search the TAXDAQ site map",
   "/efficiency": "Government efficiency",
   "/public-outcomes": "Public Outcomes",
@@ -118,6 +121,7 @@ export function App(props) {
   );
 }
 function Shell({
+  accounts,
   debt,
   compare,
   peerDebt,
@@ -158,6 +162,7 @@ function Shell({
         "/efficiency": "/correlation",
         "/history": "/sources",
         "/spending": "/",
+        "/nine-to-five": "/",
         "/hidden-tax": "/my-taxes",
       }[section] || section;
   useEffect(() => {
@@ -166,7 +171,9 @@ function Shell({
     O(begin);
     const saved = localStorage.getItem("taxdaq-region");
     if (
-      ["/", "/salary", "/debt", "/public-outcomes"].includes(path) &&
+      ["/", "/salary", "/debt", "/public-outcomes", "/nine-to-five"].includes(
+        path,
+      ) &&
       !new URLSearchParams(location.search).has("country") &&
       saved &&
       Object.hasOwn(names, saved) &&
@@ -295,6 +302,7 @@ function Shell({
           </p>
         )}
         <Content
+          accounts={accounts}
           debt={debt}
           compare={compare}
           peerDebt={peerDebt}
@@ -319,6 +327,7 @@ function Shell({
           <a href={href("/salary")}>{tr("Calculator")}</a>
           <a href={href("/hidden-tax")}>{tr("Hidden taxes")}</a>
           {showLoans && <a href={href("/installments")}>{tr("Loan X-ray")}</a>}
+          <a href={href("/nine-to-five")}>{tr("Public spending, 9 to 5")}</a>
           <a href={href("/efficiency")}>{tr("Government efficiency")}</a>
           <a href={href("/public-outcomes")}>{tr("Public Outcomes")}</a>
           <a href={href("/sources")}>{tr("Method & sources")}</a>

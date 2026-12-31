@@ -24,6 +24,7 @@ import { portfolio } from "./src/public-outcomes.js";
 import debtData from "./data/debt.json";
 import { debtNews } from "./src/debt-news.js";
 import spending from "./data/spending.json";
+import nineToFive from "./data/nine-to-five.json";
 import { fetchSpending } from "./src/spending-feed.js";
 import clocks from "./data/clocks.json";
 import daily from "./data/daily.json";
@@ -301,6 +302,12 @@ export default {
       ...(path === "/debt" && {
         debt: snapshot(code),
         ...(compare && { peerDebt: snapshot(compare) }),
+      }),
+      ...(path === "/nine-to-five" && {
+        accounts: {
+          countries: nineToFive.countries,
+          omitted: nineToFive.omitted,
+        },
       }),
       ...(path === "/public-outcomes" && {
         portfolio: portfolio((await read(env)).spending, code),

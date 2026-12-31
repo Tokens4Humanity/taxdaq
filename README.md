@@ -28,6 +28,8 @@ For the 2026 release, 182 clocks have IMF nominal GDP forecasts. Seven additiona
 
 [My Taxes](https://taxdaq.org/my-taxes/brazil) shows the selected 2026 tax bands and a personal calendar. Monthly spending scales with gross income using each example’s starting ratio. Brazil starts at R$96,000 a year and R$5,000 a month (62.5%). Editing spending updates that ratio. Turn off scaling for a fixed monthly budget. If spending exceeds take-home pay, the calendar pauses until the figures fit. The IBPT benchmark covers an additional set of Brazilian consumption and property taxes. The [annual spending report](https://taxdaq.org/spending/brazil) includes the tax-to-HDI trend. The full calculators and spending studies cover the US, Brazil, Canada and Mexico. Other countries retain available benchmarks and ratios.
 
+[Public spending, 9 to 5](https://taxdaq.org/nine-to-five?country=BR) turns a year of GDP into one working day and shows at what time public spending would equal everything made so far. It covers 63 countries with a complete IMF table by function and lets visitors compare one function at a time. The [method note](research/nine-to-five.md) lists the rules, the countries left out and the limits.
+
 [Public Outcomes](https://taxdaq.org/public-outcomes?country=BR) asks what the spending changed. It compares spending per person on health, education and public safety with life expectancy, PISA mathematics scores and homicides in countries with a similar income. For Brazil and the US, it also shows how much of 2025 spending became new public assets, counts official program reviews and writes a freedom of information request. The text stays in the browser and the visitor sends it on the government’s site. The [method note](research/public-outcomes.md) lists sources and limits.
 
 The initial extract covers 189 clocks. 141 have OECD category detail. Missing values are separate from reported zeroes. International indicators cover 1990 through 2025 where available. Comparative rankings use same-year pairs, unweighted Pearson correlation and adjustable peer percentiles. The profiles cover selected historical changes and local tax scenarios. They are educational and cannot determine individual liabilities.
@@ -39,7 +41,7 @@ The initial extract covers 189 clocks. 141 have OECD category detail. Missing va
 
 ## Run locally
 
-Use Node 22.12 or newer and Chrome. Install with `npm ci`. Initialize local D1 with `npx wrangler d1 execute taxdaq --local --file=schema.sql`. Run `npm test` and `npm run build`, then `npx wrangler dev --port 19348 --test-scheduled`. In another shell run `npm run review` and `node tests/portuguese.js`, then `node tests/indicators.js` and `node tests/routes.js` for the desktop and mobile walkthrough. Screenshots go to the ignored work directory. Rebuild after client edits.
+Use Node 22.12 or newer and Chrome. Install with `npm ci`. Initialize local D1 with `npx wrangler d1 execute taxdaq --local --file=schema.sql`. Run `npm test` and `npm run build`, then `npx wrangler dev --port 19348 --test-scheduled`. In another shell run `npm run review` and `node tests/portuguese.js`, then `node tests/indicators.js`, `node tests/nine-to-five.js` and `node tests/routes.js` for the desktop and mobile walkthrough. Screenshots go to the ignored work directory. Rebuild after client edits.
 
 ## Refreshes
 

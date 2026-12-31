@@ -280,6 +280,14 @@ export function SpendingClock(props) {
                 →
               </a>
             )}
+            {feed?.mix && !feed.mix.type && feed.mix.year >= 2022 && (
+              <a href={url("/nine-to-five?country=" + code)}>
+                {pt
+                  ? "Ver como um dia das 9h às 17h"
+                  : "See it as a 9-to-5 day"}{" "}
+                →
+              </a>
+            )}
             <a href={detail}>{tr("Method & sources")} →</a>
           </div>
         </>
