@@ -265,3 +265,15 @@ test("the sources page says what each fallback series covers", async () => {
     /UNU-WIDER tax-to-GDP ratio × nominal GDP in 2022 \(derived USD estimate, government coverage varies, may include taxes on oil and mining\)/,
   );
 });
+
+test("the sources page names the year of the share it applies", async () => {
+  // Tajikistan has World Bank shares for 2023 and 2024, and the clock uses 2022.
+  assert.match(
+    await page("/sources?country=TJ"),
+    /We apply the 2022 tax-to-GDP share to both years\./,
+  );
+  assert.match(
+    await page("/pt-br/sources?country=RU"),
+    /Aplicamos aos dois anos a proporção de tributos no PIB de 2023\./,
+  );
+});

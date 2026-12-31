@@ -184,8 +184,8 @@ export function ClockSources({
                   : "We scale the previous projection by nominal GDP growth."
                 : r.priorEstimated
                   ? pt
-                    ? "Aplicamos a última proporção de tributos no PIB aos dois anos."
-                    : "We apply the last available tax-to-GDP share to both years."
+                    ? `Aplicamos aos dois anos a proporção de tributos no PIB de ${base.year}.`
+                    : `We apply the ${base.year} tax-to-GDP share to both years.`
                   : signal
                     ? pt
                       ? "Projetamos a arrecadação do ano anterior com taxas de crescimento por esfera de governo, explicadas abaixo."
