@@ -15,6 +15,13 @@ import {
   yearlyCdi,
 } from "./installments.js";
 import { Flag, Select } from "./common.jsx";
+import { Explain } from "./explain.jsx";
+import {
+  loanInterestExplanation,
+  loanRateExplanation,
+  paidInterestExplanation,
+  payoffExplanation,
+} from "./explain-pages.js";
 import { InterestReasons } from "./interest-reasons.jsx";
 import rates from "../data/loan-rates.json" with { type: "json" };
 
@@ -1113,10 +1120,13 @@ function Cost(context) {
       setTimeout(() => setCopied(false), 1800);
     } catch {}
   }
-  const split = (label, v, className) => (
+  const split = (label, v, className, info) => (
     <div className={"pg " + className}>
       <b>
-        <span>{label}</span>
+        <span>
+          {label}
+          {info}
+        </span>
         <span>{brl(v)}</span>
       </b>
       <i style={{ width: Math.max(1, (v / cost.paid) * 100) + "%" }} />
@@ -1135,7 +1145,13 @@ function Cost(context) {
               "Você paga a mais, só de juros e taxas:",
             )}
           </p>
-          <div className="big">{brl(interest)}</div>
+          <div className="big">
+            {brl(interest)}
+            <Explain
+              title={t("Interest and fees", "Juros e taxas")}
+              get={() => loanInterestExplanation({ cost, principal, t })}
+            />
+          </div>
           <div className="pago">
             {cost.paid > 0 ? (
               <>
@@ -1155,6 +1171,10 @@ function Cost(context) {
                   t("Became interest and fees", "Virou juros e taxas"),
                   cost.interestPaid,
                   "j",
+                  <Explain
+                    title={t("Became interest and fees", "Virou juros e taxas")}
+                    get={() => paidInterestExplanation({ cost, principal, t })}
+                  />,
                 )}
                 {split(
                   t("Reduced your debt", "Diminuiu sua dívida"),
@@ -1183,6 +1203,19 @@ function Cost(context) {
                           "To pay it off now, about",
                           "Para quitar agora, cerca de",
                         )}
+                    <Explain
+                      title={t("Payoff amount", "Valor para quitar")}
+                      get={() =>
+                        payoffExplanation({
+                          due: loan.due,
+                          owed,
+                          rate: contractRate ?? cost.rate,
+                          own: contractRate !== null,
+                          percent,
+                          t,
+                        })
+                      }
+                    />
                   </span>
                   <b>{brl(owed)}</b>
                 </div>
@@ -1570,6 +1603,10 @@ function Growth({ t, brl, percent, cdi, cost }) {
             `What does ${percent(cost.rate)} a month mean?`,
             `O que quer dizer ${percent(cost.rate)} ao mês?`,
           )}
+          <Explain
+            title={t("Monthly rate", "Taxa ao mês")}
+            get={() => loanRateExplanation({ cost, percent, t })}
+          />
         </h2>
         <p style={{ marginTop: 10 }}>
           {t(

@@ -3,12 +3,15 @@ import React, { useState, useMemo } from "react";
 import { useLocale } from "./locale.js";
 import { Switch, SourceList } from "./common.jsx";
 import { slug } from "./model.js";
+import { Explain } from "./explain.jsx";
+import { spendingExplanation } from "./explain.js";
 import {
   Amount,
   Change,
   Spark,
   EstimateControls,
   EstimateLabels,
+  estimateWindows,
 } from "./quotes.jsx";
 import {
   budgets,
@@ -245,6 +248,28 @@ export function SpendingClock(props) {
                             {money((fund ? 1 : -1) * (ytd - prior), cur)}
                           </>
                         )}
+                        <Explain
+                          title={
+                            tr(plainNames[name] ?? name) +
+                            " · " +
+                            estimateWindows(pt)[period]
+                          }
+                          get={() => ({
+                            ...spendingExplanation({
+                              props,
+                              mode,
+                              fund,
+                              row,
+                              period,
+                              t: (en, br) => (pt ? br : en),
+                            }),
+                            value: amount,
+                            cur,
+                            loss: !fund,
+                            live: true,
+                            method: "/sources?country=" + code + "#spending",
+                          })}
+                        />
                         {parts && (
                           <div>
                             {parts

@@ -20,6 +20,14 @@ import {
   SourceList,
 } from "./common.jsx";
 import urls from "../data/sources.json";
+import { Explain } from "./explain.jsx";
+import {
+  fundingExplanation,
+  hiddenExplanation,
+  indirectExplanation,
+  payrollExplanation,
+  workDaysExplanation,
+} from "./explain-pages.js";
 export const profiles = { US, CA, MX, BR },
   supported = Object.keys(profiles),
   currencies = { US: "USD", BR: "BRL", MX: "MXN", CA: "CAD" };
@@ -136,6 +144,7 @@ function PersonalCalculator({ code, profile, compare, initialState }) {
   const { monthlyBudget } = calculation;
   const days = burden == null ? null : Math.round(365 * burden);
   const fmt = (v) => money(v, currencies[code], 2);
+  const t = (en, br) => (pt ? br : en);
   return (
     <>
       <div className="line">
@@ -196,7 +205,19 @@ function PersonalCalculator({ code, profile, compare, initialState }) {
               code === "BR" ? "IRPF" : code === "MX" ? "ISR" : tr("Income tax"),
               income,
             ],
-            [code === "BR" ? "INSS" : tr("Employee contributions"), payroll],
+            [
+              code === "BR" ? "INSS" : tr("Employee contributions"),
+              payroll,
+              () =>
+                payrollExplanation({
+                  code,
+                  gross: +gross,
+                  bands: p.payroll,
+                  fmt,
+                  num,
+                  t,
+                }),
+            ],
             [
               code === "BR"
                 ? pt
@@ -204,11 +225,28 @@ function PersonalCalculator({ code, profile, compare, initialState }) {
                   : "ICMS · taxable portion"
                 : tr("Indirect taxes"),
               indirect,
+              // Brazil has its own ICMS note below the list.
+              code !== "BR" &&
+                (() =>
+                  indirectExplanation({
+                    monthly: +monthly,
+                    share: share / 100,
+                    sales: p.sales,
+                    t,
+                  })),
             ],
             [pt ? "Total anual" : "Annual total", total],
-          ].map(([l, v]) => (
+          ].map(([l, v, get]) => (
             <div key={l} className="line cost">
-              {l}
+              <span>
+                {l}
+                {get && (
+                  <Explain
+                    title={l}
+                    get={() => ({ ...get(), cur: currencies[code] })}
+                  />
+                )}
+              </span>
               <b>{money(v, currencies[code], 2)}</b>
             </div>
           ))}
@@ -235,6 +273,23 @@ function PersonalCalculator({ code, profile, compare, initialState }) {
             <>
               <div className="headline">
                 {num(days)} {tr("days")}
+                <Explain
+                  title={
+                    pt
+                      ? "Dias de trabalho para pagar tributos"
+                      : "Days of work to pay taxes"
+                  }
+                  get={() => ({
+                    ...workDaysExplanation({
+                      gross: +gross,
+                      income,
+                      payroll,
+                      indirect,
+                      t,
+                    }),
+                    cur: currencies[code],
+                  })}
+                />
               </div>
               <h3>
                 {num(burden * 100, 1)}
@@ -424,7 +479,7 @@ function Brackets({ code, profile, calculation }) {
   );
 }
 function Product({ code, item }) {
-  const { tr, names, money, num } = useLocale();
+  const { tr, pt, names, money, num } = useLocale();
 
   let [rate, fixed, price, unit, note] = profiles[code].products[item];
   let [val, V] = useState(price),
@@ -444,7 +499,27 @@ function Product({ code, item }) {
       />
       {val > 0 && val >= tax ? (
         <>
-          <div className="headline">{num((tax / val) * 100, 1)}%</div>
+          <div className="headline">
+            {num((tax / val) * 100, 1)}%
+            <Explain
+              title={
+                tr(item) +
+                " · " +
+                (pt ? "tributos no preço" : "taxes in the price") +
+                " · " +
+                names[code].name
+              }
+              get={() => ({
+                ...hiddenExplanation({
+                  price: +val,
+                  rate,
+                  fixed,
+                  t: (en, br) => (pt ? br : en),
+                }),
+                cur: currencies[code],
+              })}
+            />
+          </div>
           <div className="bar">
             <i style={{ width: (100 * tax) / val + "%" }} />
           </div>
@@ -522,7 +597,7 @@ export function Spending({ profile, code }) {
   return <SpendingBreakdown code={code} profile={profile} />;
 }
 function SpendingBreakdown({ profile, code }) {
-  const { tr, names, money, short } = useLocale();
+  const { tr, pt, names, money, short } = useLocale();
 
   const [basis, setBasis] = useState("type");
   const s =
@@ -565,9 +640,28 @@ function SpendingBreakdown({ profile, code }) {
               [tr("Other revenue"), s.other],
               [gap >= 0 ? tr("Financing gap") : tr("Surplus"), Math.abs(gap)],
               [tr("Total spending"), s.total],
-            ].map(([k, v]) => (
+            ].map(([k, v], i) => (
               <div className="cost line" key={k}>
-                {k}
+                <span>
+                  {k}
+                  {i > 1 && (
+                    <Explain
+                      title={k}
+                      get={() => ({
+                        ...fundingExplanation({
+                          code,
+                          s,
+                          gap: i === 2,
+                          perTax: mode === "tax",
+                          byFunction: s === profile.byFunction,
+                          period: tr(s.period),
+                          t: (en, br) => (pt ? br : en),
+                        }),
+                        cur: currencies[code],
+                      })}
+                    />
+                  )}
+                </span>
                 <b>{amount(v)}</b>
               </div>
             ))}
@@ -740,7 +834,7 @@ function GapMethod({ code, clocks, now, gdp }) {
   const pct = (value) => num(value * 100, 2) + "%";
   return (
     <>
-      <h2>
+      <h2 id="revenue-gap">
         {names[code].name} ·{" "}
         {t(
           "Tax evasion · revenue gap scenario",
@@ -819,7 +913,7 @@ function ProcurementMethod({ code, clocks }) {
   const local = p.source === "OECD";
   return (
     <>
-      <h2>
+      <h2 id="kickbacks">
         {t(
           "Stolen public money · kickback scenario",
           "Dinheiro público desviado · cenário de propinas",
