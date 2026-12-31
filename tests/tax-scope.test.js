@@ -108,6 +108,8 @@ for (const code of derived) {
     prior: null,
   });
 }
+// An OECD row does come from the live feed, so it can differ from the build.
+stored.DE.total *= 1.1;
 // The Worker reads the names of the built files, and no build is needed here.
 // The browser renderer opens a channel that would keep this process alive.
 const replaced = {
@@ -171,11 +173,12 @@ const page = async (path) => (await get(path)).replaceAll("<!-- -->", "");
 const live = async (path) =>
   (await page(path)).match(/<a class="live"[^>]*><i><\/i>(.*?)<\/a>/)[1];
 
-test("the API serves the new figures over rows stored by the previous release", async () => {
+test("the API replaces stored rows from the previous release, except those the OECD updates", async () => {
   assert.equal(await served("RU"), "30.47");
   assert.equal(await served("AE"), "20.00");
   assert.equal(await served("LB"), "9.49");
-  assert.equal(await served("DE"), "38.43");
+  // Germany is 38.43% in the build and 10% higher in the database.
+  assert.equal(await served("DE"), "42.27");
 });
 
 test("the weekly refresh publishes after the change of year and size", async () => {
@@ -194,6 +197,7 @@ test("the weekly refresh publishes after the change of year and size", async () 
   assert.deepEqual([RU.year, RU.source], [2023, "grd"]);
   assert.deepEqual([AE.year, AE.source], [2022, "grd"]);
   assert.equal(await served("RU"), "30.47");
+  assert.equal(await served("DE"), "38.43");
 });
 
 test("the clock names the year and the coverage behind an older or narrower figure", async () => {
