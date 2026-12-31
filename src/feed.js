@@ -153,6 +153,16 @@ export function currencyFor(code, raw) {
     }[code]?.[raw] || raw
   );
 }
+// The World Bank series covers the central government and leaves out most social
+// contributions. Those taxes are part of the total, so a newer World Bank year
+// replaces the latest wider figure only when it is higher.
+function fallbackYear(code, fallback) {
+  const share = (year) => world.data[code][year][world.keys.indexOf("tax")];
+  const years = Object.keys(fallback);
+  const newest = years.at(-1);
+  const wide = years.findLast((year) => fallback[year][1] !== "taxwb");
+  return wide && share(wide) >= share(newest) ? wide : newest;
+}
 export function compile(amounts, levelCSV, ratios) {
   const grouped = {},
     out = {};
@@ -246,7 +256,7 @@ export function compile(amounts, levelCSV, ratios) {
         source: "oecd",
       };
     } else if (c.fallback) {
-      year = +Object.keys(c.fallback).at(-1);
+      year = +fallbackYear(code, c.fallback);
       if (year) {
         const [total, source] = c.fallback[year],
           prev = c.fallback[year - 1];

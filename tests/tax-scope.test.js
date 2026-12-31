@@ -1,0 +1,193 @@
+import { test, before, after, mock } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createServer } from "vite";
+import { compile } from "../src/feed.js";
+
+const read = (file) =>
+  JSON.parse(readFileSync(new URL(`../data/${file}.json`, import.meta.url)));
+const [catalog, world, clocks, urls] = [
+  "catalog",
+  "world",
+  "clocks",
+  "sources",
+].map(read);
+const share = (code, year) => world.data[code][year][world.keys.indexOf("tax")];
+
+// The smallest OECD extract compile() accepts, with the published totals.
+// Countries without OECD detail take their figure from the committed catalog.
+function extract() {
+  const header =
+    "DATAFLOW,REF_AREA,MEASURE,SECTOR,STANDARD_REVENUE,CTRY_SPECIFIC_REVENUE,UNIT_MEASURE,FREQ,TIME_PERIOD,OBS_VALUE,OBS_STATUS,UNIT_MULT,REVENUE_CODE,DECIMALS,CURRENCY";
+  const files = { amounts: [header], levels: [header], ratios: [header] };
+  for (const [code, row] of Object.entries(clocks)) {
+    if (row.source !== "oecd") continue;
+    const line = (sector, category, unit, value) =>
+      `OECD,${catalog[code].iso3},TAX_REV,${sector},${category},_T,${unit},A,${row.year},${value},A,0,,,${row.currency}`;
+    files.amounts.push(
+      line("S13", "_T", "XDC", row.total),
+      line("S13", "T_2000", "XDC", 1),
+    );
+    files.levels.push(line("S1311", "_T", "XDC", 1));
+    files.ratios.push(line("S13", "_T", "PT_B1GQ", row.taxGDP));
+  }
+  return Object.fromEntries(
+    Object.entries(files).map(([name, lines]) => [name, lines.join("\n")]),
+  );
+}
+const files = extract();
+const compiled = compile(files.amounts, files.levels, files.ratios);
+const derived = Object.keys(clocks).filter((k) => clocks[k].source !== "oecd");
+
+test("a newer central government figure never hides a higher figure for all of government", () => {
+  assert.ok(derived.length > 40);
+  for (const code of derived) {
+    const { source, year, taxGDP } = compiled[code];
+    const years = Object.keys(catalog[code].fallback);
+    const wide = years.findLast(
+      (y) => catalog[code].fallback[y][1] !== "taxwb",
+    );
+    if (!wide) continue;
+    if (source === "taxwb")
+      assert.ok(
+        taxGDP > share(code, wide),
+        `${code} shows ${taxGDP}% for ${year}, central government only, after ${share(code, wide)}% for ${wide}`,
+      );
+    else assert.equal(year, +wide, `${code} uses its latest wide year`);
+  }
+});
+
+// Read by hand from the two source files, UNU-WIDER 2025 and World Bank WDI.
+test("each affected country shows the figure that covers the most taxes", () => {
+  for (const [code, year, percent, source] of [
+    ["AE", 2022, "20.00", "grd"],
+    ["AL", 2023, "25.47", "grd"],
+    ["BA", 2023, "37.14", "grd"],
+    ["BY", 2023, "35.34", "grd"],
+    ["CY", 2023, "28.15", "grd"],
+    ["ET", 2023, "6.82", "grd"],
+    ["GW", 2023, "9.17", "grd"],
+    ["MK", 2023, "29.55", "grd"],
+    ["RU", 2023, "30.47", "grd"],
+    ["TJ", 2022, "19.74", "grd"],
+    ["TZ", 2023, "11.48", "grd"],
+    // Central government alone took more than the last wide figure.
+    ["LB", 2024, "9.49", "taxwb"],
+    ["MO", 2024, "27.46", "taxwb"],
+    ["SA", 2024, "8.09", "taxwb"],
+    // The World Bank is the only source.
+    ["AD", 2024, "15.57", "taxwb"],
+    ["IQ", 2019, "1.46", "taxwb"],
+    // No newer World Bank year.
+    ["IN", 2023, "17.32", "grd"],
+    ["VE", 2015, "20.19", "grd"],
+  ]) {
+    const row = compiled[code];
+    assert.deepEqual(
+      [code, row.year, row.taxGDP.toFixed(2), row.source],
+      [code, year, percent, source],
+    );
+  }
+});
+
+test("the bundled clocks match a new compile of the bundled data", () => {
+  for (const code of derived)
+    assert.deepEqual(clocks[code], compiled[code], code);
+});
+
+// What the database held while the newest year won.
+const stored = structuredClone(clocks);
+for (const code of derived) {
+  const year = Object.keys(catalog[code].fallback).at(-1);
+  const [total, source] = catalog[code].fallback[year];
+  Object.assign(stored[code], {
+    year: +year,
+    taxGDP: share(code, year),
+    total,
+    source,
+    prior: null,
+  });
+}
+// The Worker reads the names of the built files, and no build is needed here.
+// The browser renderer opens a channel that would keep this process alive.
+const replaced = {
+  "virtual:manifest":
+    'export default { "src/client.jsx": { file: "client.js", css: ["client.css"] } }',
+  "virtual:renderer": 'export { renderToString } from "react-dom/server"',
+};
+let vite, worker;
+before(async () => {
+  mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 11, 31, 12) });
+  vite = await createServer({
+    configFile: false,
+    logLevel: "error",
+    server: { middlewareMode: true, hmr: false, watch: null, ws: false },
+    optimizeDeps: { noDiscovery: true },
+    resolve: {
+      alias: {
+        "./dist/.vite/manifest.json": "virtual:manifest",
+        "react-dom/server.browser": "virtual:renderer",
+      },
+    },
+    plugins: [
+      {
+        name: "replaced",
+        resolveId: (id) => (id in replaced ? id : null),
+        load: (id) => replaced[id],
+      },
+    ],
+  });
+  worker = await vite.ssrLoadModule("/worker.jsx");
+});
+after(async () => {
+  await vite.close();
+  mock.timers.reset();
+});
+const rows = {
+  clocks: { name: "clocks", refreshed: "", payload: JSON.stringify(stored) },
+};
+const env = {
+  DB: {
+    prepare: () => ({
+      all: async () => ({ results: Object.values(rows) }),
+      bind: (name, refreshed, payload) => ({
+        run: async () => {
+          rows[name] = { name, refreshed, payload };
+        },
+      }),
+    }),
+  },
+};
+const get = async (path) =>
+  (
+    await worker.default.fetch(new Request("https://taxdaq.org" + path), env)
+  ).text();
+const served = async (code) => {
+  const { clocks } = JSON.parse(await get("/api/feeds?country=" + code));
+  return clocks[code].taxGDP.toFixed(2);
+};
+
+test("the API serves the new figures over rows stored by the previous release", async () => {
+  assert.equal(await served("RU"), "30.47");
+  assert.equal(await served("AE"), "20.00");
+  assert.equal(await served("LB"), "9.49");
+  assert.equal(await served("DE"), "38.43");
+});
+
+test("the weekly refresh publishes after the change of year and size", async () => {
+  const web = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const name = Object.keys(files).find((key) => urls[key] === url);
+    assert.ok(name, "Unexpected request " + url);
+    return new Response(files[name]);
+  };
+  try {
+    await worker.publish(env, "clocks");
+  } finally {
+    globalThis.fetch = web;
+  }
+  const { RU, AE } = JSON.parse(rows.clocks.payload);
+  assert.deepEqual([RU.year, RU.source], [2023, "grd"]);
+  assert.deepEqual([AE.year, AE.source], [2022, "grd"]);
+  assert.equal(await served("RU"), "30.47");
+});
