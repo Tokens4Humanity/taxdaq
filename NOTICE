@@ -48,4 +48,7 @@ as linked in data/fpm-thresholds.json.
 School works records come from SIMEC (FNDE), in dated copies kept by the team of
 Tá de Pé, Transparência Brasil, in repositories under GPL-3.0, as linked in
 data/school-works.json.
+Neighboring-city medicine price figures (data/neighbor-prices.json) use IBGE’s
+municipal map, list of municipalities and 2022 Census populations, with the medicine
+records above, as described in research/neighbor-prices.md.
  See /sources for series and methodology.
