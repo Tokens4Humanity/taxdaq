@@ -66,6 +66,28 @@ export const supplements = {
   },
 };
 
+// These countries have no IMF forecast, so each new year starts without one.
+// Repeat the last reviewed year, labeled as such, until a new figure is added.
+// Only the year just before is repeated, so an old figure cannot stay for long.
+export function heldGDP(rows, year) {
+  const last = rows?.[year - 1];
+  if (rows?.[year] || !last?.method || last.method === "held") return rows;
+  const { source, currency, url, forecast, proxy } = last;
+  return {
+    ...rows,
+    [year]: {
+      source,
+      currency,
+      url,
+      forecast,
+      ...(proxy && { proxy }),
+      observed: [],
+      method: "held",
+      from: year - 1,
+    },
+  };
+}
+
 export const previousGDP = {
   CK: {
     source: "CISO",

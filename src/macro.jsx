@@ -107,7 +107,13 @@ export function ClockSources({
             {row.method ? (
               <>
                 <a href={row.url}>{tr(row.source)} ↗</a>{" "}
-                {row.method === "deficit" ? (
+                {row.method === "held" ? (
+                  pt ? (
+                    `Ainda não há estimativa revisada para ${year}. Repetimos a de ${row.from} e não mostramos variação.`
+                  ) : (
+                    `No reviewed estimate for ${year} yet. We repeat the one for ${row.from} and show no change.`
+                  )
+                ) : row.method === "deficit" ? (
                   pt ? (
                     "Estimativa indireta e incerta. Dividimos o déficit projetado de 132,91 bilhões de CUP pela parcela aproximada de 11% do PIB no mesmo estudo. O teto fiscal posterior é diferente."
                   ) : (
@@ -173,26 +179,34 @@ export function ClockSources({
             <p>
               {year} · {pt ? "Projeção anual" : "Annual projection"} ≈{" "}
               {money(r.total, cur)}
-              {" · "}
-              {r.year - 1}
-              {r.priorEstimated ? " · est." : ""} ≈ {money(r.prior, cur)}
+              {r.prior != null && (
+                <>
+                  {" · "}
+                  {r.year - 1}
+                  {r.priorEstimated ? " · est." : ""} ≈ {money(r.prior, cur)}
+                </>
+              )}
             </p>
             <p>
-              {r.rolled
+              {row?.method === "held"
                 ? pt
-                  ? "Atualizamos a projeção anterior pelo crescimento do PIB nominal."
-                  : "We scale the previous projection by nominal GDP growth."
-                : r.priorEstimated
+                  ? `Aplicamos a última proporção de tributos no PIB ao PIB estimado para ${row.from}.`
+                  : `We apply the last available tax-to-GDP share to the GDP estimate for ${row.from}.`
+                : r.rolled
                   ? pt
-                    ? "Aplicamos a última proporção de tributos no PIB aos dois anos."
-                    : "We apply the last available tax-to-GDP share to both years."
-                  : signal
+                    ? "Atualizamos a projeção anterior pelo crescimento do PIB nominal."
+                    : "We scale the previous projection by nominal GDP growth."
+                  : r.priorEstimated
                     ? pt
-                      ? "Projetamos a arrecadação do ano anterior com taxas de crescimento por esfera de governo, explicadas abaixo."
-                      : "We project the previous year’s receipts with growth rates by level of government, explained below."
-                    : pt
-                      ? "Projetamos a arrecadação do ano anterior pelo crescimento do PIB nominal."
-                      : "We scale the previous year’s receipts by nominal GDP growth."}{" "}
+                      ? "Aplicamos a última proporção de tributos no PIB aos dois anos."
+                      : "We apply the last available tax-to-GDP share to both years."
+                    : signal
+                      ? pt
+                        ? "Projetamos a arrecadação do ano anterior com taxas de crescimento por esfera de governo, explicadas abaixo."
+                        : "We project the previous year’s receipts with growth rates by level of government, explained below."
+                      : pt
+                        ? "Projetamos a arrecadação do ano anterior pelo crescimento do PIB nominal."
+                        : "We scale the previous year’s receipts by nominal GDP growth."}{" "}
               {r.priorGDP && (
                 <>
                   {pt ? "PIB" : "GDP"} · {r.year - 1} {fmt(r.priorGDP)} →{" "}

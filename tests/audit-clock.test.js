@@ -129,6 +129,7 @@ test("local midnight and DST transitions keep clock progress bounded", () => {
 });
 
 import { projectClock } from "../src/projection.js";
+import { heldGDP, supplements } from "../src/supplements.js";
 import { brazilClock } from "../src/brazil.js";
 import { yearFractions, ytdComparison, calculate } from "../src/model.js";
 import { procurementScenario, revenueGap } from "../src/gap.js";
@@ -210,4 +211,31 @@ test("Brazil household example scales to 62.5 percent of gross earnings", () => 
   const example = calculate("BR", p, p.income, p.monthly, p.share);
   assert.equal(example.indirect, 6480);
   assert.equal(Math.round(example.burden * 365), 107);
+});
+
+test("Every clock survives the new year, and a repeated estimate shows no growth", () => {
+  const all = Object.entries({ ...clocks, BR: brazilClock });
+  const held = [];
+  for (const [code, base] of all) {
+    const rows = heldGDP(gdp[code], 2027);
+    const next = projectClock(code, base, rows, 2027);
+    assert.ok(next?.total > 0, code);
+    if (rows[2027].method !== "held") {
+      assert.equal(rows, gdp[code], code);
+      continue;
+    }
+    held.push(code);
+    const last = projectClock(code, base, gdp[code], 2026);
+    assert.ok(Math.abs(next.total / last.total - 1) < 1e-12, code);
+    assert.equal(next.prior, null, code);
+    assert.equal(rows[2027].from, 2026, code);
+    // A second year without a reviewed figure must not pass unnoticed.
+    assert.equal(heldGDP(rows, 2028)[2028], undefined, code);
+  }
+  assert.deepEqual(held.sort(), Object.keys(supplements).sort());
+});
+test("A published forecast replaces a repeated estimate", () => {
+  const rows = { ...gdp.LB, 2027: { ...gdp.LB[2026], forecast: 1 } };
+  assert.equal(heldGDP(rows, 2027), rows);
+  assert.equal(heldGDP(undefined, 2027), undefined);
 });

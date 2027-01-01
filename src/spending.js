@@ -247,7 +247,9 @@ export function spendingSeries(props, mode) {
     record: { ...record, total: record.prior, forecast: previousGDP?.forecast },
   };
   const prior =
-    previousGDP?.currency === record.currency ? spendingToDate(before) : null;
+    gdp?.[year]?.method !== "held" && previousGDP?.currency === record.currency
+      ? spendingToDate(before)
+      : null;
   const fund =
     (mode === "funding" && current.funding?.length > 0) ||
     !current.items.length;

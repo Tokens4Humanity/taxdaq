@@ -17,6 +17,7 @@ import { profiles } from "./src/profiles.jsx";
 import { brazilClock } from "./src/brazil.js";
 import { tape } from "./src/clock.jsx";
 import { projectClock } from "./src/projection.js";
+import { heldGDP } from "./src/supplements.js";
 import { names, time } from "./src/model.js";
 import { refresh, currencyFor } from "./src/feed.js";
 import { comparisonCountry } from "./src/comparison.js";
@@ -96,14 +97,14 @@ async function feeds(env, code) {
           projectClock(
             k,
             k === "BR" ? brazilClock : data.clocks[k],
-            data.gdp[k],
+            heldGDP(data.gdp[k], +time(Date.now(), k).year),
             +time(Date.now(), k).year,
           ),
         ])
         .filter(([, record]) => record),
     ),
     daily: code === "US" ? data.daily : [],
-    gdp: data.gdp[code] || {},
+    gdp: heldGDP(data.gdp[code], +time(Date.now(), code).year) || {},
     spending: data.spending[code] || null,
     impostometro: code === "BR" ? data.impostometro : null,
     updated: data.updated,

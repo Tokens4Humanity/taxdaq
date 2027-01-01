@@ -89,10 +89,16 @@ export function evaluate(steps) {
 
 const gdpLink = (row) => (row?.url ? [row.source, row.url] : links.weo);
 const gdpStep = (r, gdp, t) => ({
-  label: t(
-    `Size of the economy (GDP), ${r.year} forecast`,
-    `Tamanho da economia (PIB), projeção de ${r.year}`,
-  ),
+  label:
+    gdp?.[r.year]?.method === "held"
+      ? t(
+          `Size of the economy (GDP), ${r.year - 1} estimate repeated`,
+          `Tamanho da economia (PIB), estimativa de ${r.year - 1} repetida`,
+        )
+      : t(
+          `Size of the economy (GDP), ${r.year} forecast`,
+          `Tamanho da economia (PIB), projeção de ${r.year}`,
+        ),
   value: r.forecast,
   link: gdpLink(gdp?.[r.year]),
 });

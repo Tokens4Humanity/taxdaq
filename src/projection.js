@@ -82,7 +82,8 @@ export function projectClock(code, base, gdp, year) {
       : null;
   };
   const forecast = annual(year),
-    priorGDP = annual(year - 1);
+    // A repeated figure says nothing about growth, so leave out the comparison.
+    priorGDP = gdp?.[year]?.method === "held" ? null : annual(year - 1);
   if (base.year === year)
     return { ...base, ...residents(code, base, year), forecast, priorGDP };
   // Preserve last year's modeled total and mix across a year boundary.
