@@ -3,6 +3,7 @@ import React from "react";
 import { useLocale } from "./locale.js";
 import { counterAt, gdpToDate } from "./current.js";
 import { clockAmounts } from "./model.js";
+import { partial } from "./insights.js";
 
 export function ClockSources({
   code,
@@ -111,7 +112,7 @@ export function ClockSources({
                   pt ? (
                     `Ainda não há estimativa revisada para ${year}. Repetimos a de ${row.from} e não mostramos variação.`
                   ) : (
-                    `No reviewed estimate for ${year} yet. We repeat the one for ${row.from} and show no change.`
+                    `No reviewed estimate for ${year} yet. We reuse the ${row.from} estimate and omit the year-over-year comparison.`
                   )
                 ) : row.method === "deficit" ? (
                   pt ? (
@@ -190,16 +191,16 @@ export function ClockSources({
             <p>
               {row?.method === "held"
                 ? pt
-                  ? `Aplicamos a última proporção de tributos no PIB ao PIB estimado para ${row.from}.`
-                  : `We apply the last available tax-to-GDP share to the GDP estimate for ${row.from}.`
+                  ? `Aplicamos a carga tributária de ${base.year} ao PIB estimado para ${row.from}.`
+                  : `We apply the ${base.year} tax-to-GDP share to the GDP estimate for ${row.from}.`
                 : r.rolled
                   ? pt
                     ? "Atualizamos a projeção anterior pelo crescimento do PIB nominal."
                     : "We scale the previous projection by nominal GDP growth."
                   : r.priorEstimated
                     ? pt
-                      ? "Aplicamos a última proporção de tributos no PIB aos dois anos."
-                      : "We apply the last available tax-to-GDP share to both years."
+                      ? `Aplicamos aos dois anos a proporção de tributos no PIB de ${base.year}.`
+                      : `We apply the ${base.year} tax-to-GDP share to both years.`
                     : signal
                       ? pt
                         ? "Projetamos a arrecadação do ano anterior com taxas de crescimento por esfera de governo, explicadas abaixo."
@@ -233,7 +234,7 @@ export function ClockSources({
             )}
           </>
         )}
-        <p>{basis(base, { tr, money })}</p>
+        <p>{basis(base, code, { tr, money })}</p>
         {ratio && (
           <p>
             {base.year} · {tr("Annual tax revenue")} ≈{" "}
@@ -352,7 +353,7 @@ export function ClockSources({
     </>
   );
 }
-function basis(r, { tr, money }) {
+function basis(r, code, { tr, money }) {
   if (r.source === "tesouro")
     return (
       tr(
@@ -379,7 +380,13 @@ function basis(r, { tr, money }) {
         " " +
         r.year +
         " " +
-        tr("(derived USD estimate, government coverage varies)")) +
+        tr(
+          r.source === "grd"
+            ? "(derived USD estimate, government coverage varies, may include taxes on oil and mining)"
+            : partial(code, r.source)
+              ? "(derived USD estimate, central government only, without most social contributions)"
+              : "(derived USD estimate, government coverage varies)",
+        )) +
     " · " +
     money(r.total, r.currency) +
     " " +

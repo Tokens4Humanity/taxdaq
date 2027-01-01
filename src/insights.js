@@ -1,6 +1,11 @@
 import db from "../data/world.json" with { type: "json" };
 import brazil from "../data/BR.json" with { type: "json" };
 
+import { partial } from "./feed.js";
+export { partial };
+export const worldBank = (code, tr) =>
+  tr("World Bank") +
+  (partial(code, "taxwb") ? ", " + tr("central government") : "");
 export const taxDays = (rate) => (rate == null ? null : (365 * rate) / 100);
 export function indicator(k, y, field) {
   const row = db.data[k]?.[y];

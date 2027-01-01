@@ -1009,6 +1009,11 @@ summary {
   color: var(--gold);
   font-family: var(--mono);
 }
+.coverage {
+  display: block;
+  color: var(--dim);
+  font-size: 12px;
+}
 .scroll {
   overflow-x: auto;
 }
@@ -1990,6 +1995,12 @@ html:lang(pt) .ticker-tip .ticker-math {
 .gdp svg {
   color: var(--dim);
 }
+.vintage {
+  color: #b1b5bc;
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.55;
+}
 .heroin {
   padding-block: 42px;
 }
@@ -2041,6 +2052,9 @@ html:lang(pt) .ticker-tip .ticker-math {
   }
   .gdp {
     margin-top: 7px;
+    font-size: 12px;
+  }
+  .vintage {
     font-size: 12px;
   }
   .hero .switch {

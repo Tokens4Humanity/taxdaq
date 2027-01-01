@@ -33,7 +33,7 @@ import {
 import { Flag, Switch, Note } from "./common.jsx";
 import { clockAmounts, time, yearFractions, ytdComparison } from "./model.js";
 import { revenueGap, procurementScenario } from "./gap.js";
-import { scenario } from "./insights.js";
+import { partial, scenario } from "./insights.js";
 import { gdpToDate } from "./current.js";
 import { rolling } from "./feed.js";
 import { Explain } from "./explain.jsx";
@@ -605,6 +605,8 @@ export function Clock({
   const { year, days, seconds, stamp, rate, amounts } = periodData;
   const fractions = yearFractions(periodData);
   const cur = r.currency;
+  const base = r.basis ?? r;
+  const narrow = partial(code, r.source);
   const value = amounts[period];
   const readable = magnitude(value, cur);
   const row = forecasts?.[year];
@@ -724,11 +726,19 @@ export function Clock({
                     code,
                     cur,
                     proxy: row.proxy,
+                    heldFrom: row.method === "held" ? row.from : null,
                     t: (en, br) => (pt ? br : en),
                   })
                 }
               />
             </div>
+          )}
+          {/* Figures come out one to two years late. An older share shows its year. */}
+          {(narrow || base.year < year - 2) && (
+            <p className="vintage">
+              {pt ? "Dados de " + base.year : base.year + " data"}
+              {narrow && ", " + tr("central government")}
+            </p>
           )}
           <Switch
             label={tr("Clock period")}

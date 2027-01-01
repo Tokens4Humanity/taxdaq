@@ -1,4 +1,4 @@
-import { indicator as get } from "./insights.js";
+import { indicator as get, partial, worldBank } from "./insights.js";
 import { useLocale } from "./locale.js";
 import React, { useState, useRef, useEffect } from "react";
 import { geoNaturalEarth1, geoPath } from "d3-geo";
@@ -76,9 +76,23 @@ const shapes = map.features
   ]);
 function compare(k, y, tr) {
   return (
-    { oecd: tr("OECD"), grd: "UNU-WIDER", taxwb: tr("World Bank") }[
-      get(k, y, "source")
-    ] || "—"
+    {
+      oecd: tr("OECD"),
+      grd: "UNU-WIDER",
+      taxwb: worldBank(k, tr),
+    }[get(k, y, "source")] || "—"
+  );
+}
+// Measures built on total taxes cover less where only the World Bank reports.
+const central = (k, y, field) =>
+  ["tax", "capita", "gdpDays", "effort"].includes(field) &&
+  partial(k, get(k, y, "source"));
+function Coverage({ code, year, field }) {
+  const { tr } = useLocale();
+  return (
+    central(code, year, field) && (
+      <small className="coverage">{tr("central government")}</small>
+    )
   );
 }
 function yearField(year, Y, tr) {
@@ -115,7 +129,11 @@ export function Countries({ code, indicator, yearFilter }) {
       : "hsl(39 62% " +
         (15 + 58 * Math.sqrt(Math.max(0, get(k, year, field)) / m)) +
         "%)";
-  const label = (k) => names[k].name + " · " + val(get(k, year, field), field);
+  const label = (k) =>
+    names[k].name +
+    " · " +
+    val(get(k, year, field), field) +
+    (central(k, year, field) ? " · " + tr("central government") : "");
   return (
     <>
       <h1>{tr("Global tax ranking")}</h1>
@@ -195,7 +213,10 @@ export function Countries({ code, indicator, yearFilter }) {
             >
               {i + 1}
               <Flag code={k} />
-              <span>{names[k].name}</span>
+              <span>
+                {names[k].name}
+                <Coverage {...{ code: k, year, field }} />
+              </span>
               <b>{val(get(k, year, field), field)}</b>
             </button>
           ))}
@@ -325,7 +346,12 @@ export function Correlation({ code }) {
   }, [year, x, y, selected, oecd]);
   const chosen = rows.find((d) => d.c === (hover || selected));
   const describe = (d) =>
-    names[d.c].name + " · " + val(d.x, x) + " × " + val(d.y, y);
+    names[d.c].name +
+    " · " +
+    val(d.x, x) +
+    (central(d.c, year, x) ? " (" + tr("central government") + ")" : "") +
+    " × " +
+    val(d.y, y);
   return (
     <>
       <div className="line">
@@ -553,7 +579,10 @@ export function Efficiency({ code }) {
                     <Flag code={r.c} /> {names[r.c].name}
                   </td>
                   {["gdpp", "age", "tax", "expenses", out].map((k) => (
-                    <td key={k}>{val(r[k], k)}</td>
+                    <td key={k}>
+                      {val(r[k], k)}
+                      <Coverage {...{ code: r.c, year, field: k }} />
+                    </td>
                   ))}
                   <td>{num(r.score, 1)}</td>
                 </tr>

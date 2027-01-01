@@ -175,7 +175,7 @@ test("All country projections and both YTD comparisons use matched periods, curr
       assert.equal(next.prior, r.total, code);
     }
   }
-  assert.equal(modeled, 111);
+  assert.equal(modeled, 112);
   assert.equal(missing, 2);
 });
 test("Germany and South Korea use 2026 GDP growth and published 2025 tax totals", () => {

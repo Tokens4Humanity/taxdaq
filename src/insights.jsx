@@ -1,6 +1,6 @@
 import React, { memo, useState } from "react";
 import { useLocale } from "./locale.js";
-import { historyFor, taxDays } from "./insights.js";
+import { historyFor, taxDays, worldBank } from "./insights.js";
 import { Switch } from "./common.jsx";
 import { Explain } from "./explain.jsx";
 import { dayShareExplanation } from "./explain-pages.js";
@@ -173,7 +173,7 @@ function useSeries(code) {
     tesouro: tr("National Treasury"),
     oecd: tr("OECD"),
     grd: "UNU-WIDER",
-    taxwb: tr("World Bank"),
+    taxwb: worldBank(code, tr),
   }[series.tax?.source];
   const chooser = code === "BR" && (
     <Switch

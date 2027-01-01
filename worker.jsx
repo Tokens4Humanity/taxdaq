@@ -68,8 +68,12 @@ async function read(env) {
     console.error("Using bundled fallback", String(e));
   }
   // D1 releases before taxGDP was added can use an identical bundled observation.
-  for (const [code, row] of Object.entries(data.clocks)) {
+  for (const [code, record] of Object.entries(data.clocks)) {
     const seed = clocks[code];
+    // Only OECD rows come from a live feed. The others belong to this build.
+    const bundled = record.source !== "oecd" && seed?.source !== "oecd";
+    const row = (bundled && seed) || record;
+    data.clocks[code] = row;
     data.gdp[code] = { ...gdp[code], ...data.gdp[code] };
     row.currency = currencyFor(code, row.currency);
     for (const entry of Object.values(data.gdp[code] || {}))

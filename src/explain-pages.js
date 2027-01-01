@@ -786,6 +786,7 @@ export function gdpShareExplanation({
   code,
   cur,
   proxy,
+  heldFrom,
   t,
 }) {
   return {
@@ -812,8 +813,12 @@ export function gdpShareExplanation({
     ],
     notes: [
       {
-        text:
-          economy.count > 0
+        text: heldFrom
+          ? t(
+              `We spread the ${heldFrom} GDP estimate over ${year} until a new forecast is available.`,
+              `Distribuímos a estimativa do PIB de ${heldFrom} ao longo de ${year} até que haja uma nova projeção.`,
+            )
+          : economy.count > 0
             ? t(
                 `GDP uses ${economy.count} published quarters (${economy.source}) and spreads the rest of the annual forecast over the remaining days.`,
                 `O PIB usa ${economy.count} trimestres divulgados (${economy.source}) e distribui o restante da projeção anual pelos dias que faltam.`,

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { time, names, ytdComparison } from "../src/model.js";
 import { forLanguage } from "../src/locale.js";
 import { writeFileSync } from "node:fs";
+import { supplements } from "../src/supplements.js";
 import { procurementScenario, revenueGap } from "../src/gap.js";
 const report = new Map();
 const host = process.env.HOST || "http://localhost:19348";
@@ -55,7 +56,7 @@ async function check() {
           body.includes('rel="canonical" href="' + canonical + '"') &&
           body.includes("application/ld+json"),
       );
-      const { code, clocks, start } = JSON.parse(
+      const { code, clocks, start, gdp } = JSON.parse(
         body.match(
           /<script type="application\/json" id="initial">(.*?)<\/script>/s,
         )[1],
@@ -91,17 +92,35 @@ async function check() {
           ),
         );
         const spend = body.match(/id="spending">(.*?)<\/section>/s)?.[1];
-        assert.ok(
-          spend?.includes('class="quotes"') &&
-            spend.includes('class="quote labels"'),
-        );
-        assert.ok(spend.includes(forLanguage(lang).tr("Annual trend")));
+        const r = clocks[code];
+        const held = gdp[r.year]?.method === "held";
+        // These three local budget series have no calendar 2027 allocation.
+        if (r.year === 2027 && ["CU", "CK", "NU"].includes(code)) {
+          assert.ok(spend?.includes('class="spend-missing"'), pathname);
+          assert.ok(
+            spend.includes(
+              lang === "en"
+                ? "Estimate unavailable."
+                : "Estimativa indisponível.",
+            ),
+            pathname,
+          );
+        } else {
+          assert.ok(
+            spend?.includes('class="quotes"') &&
+              spend.includes('class="quote labels"'),
+            pathname,
+          );
+          assert.ok(
+            spend.includes(forLanguage(lang).tr("Annual trend")),
+            pathname,
+          );
+        }
         assert.ok(
           !spend.includes("spend-total") &&
             !spend.includes("≈") &&
             !spend.includes("NaN"),
         );
-        const r = clocks[code];
         const period = time(start, code);
         const { short, money } = forLanguage(lang);
         const strip = body.match(/<div class="stats">(.*?)<\/div>/s)?.[1];
@@ -119,7 +138,13 @@ async function check() {
         }
         if (lang !== "en") continue;
         assert.equal(r.year, Number(period.year));
-        assert.ok(r.total > 0 && r.prior > 0 && r.population > 0, code);
+        assert.ok(r.total > 0 && r.population > 0, code);
+        if (held) {
+          assert.ok(Object.hasOwn(supplements, code), code);
+          assert.equal(gdp[r.year].from, r.year - 1, code);
+          assert.equal(r.prior, null, code);
+          assert.equal(r.priorGDP, null, code);
+        } else assert.ok(r.prior > 0, code);
         const { amount, prior } = ytdComparison(r, period);
         assert.ok(
           Math.abs(
@@ -133,6 +158,13 @@ async function check() {
             [1, r.total],
             [2, r.prior],
           ]) {
+            if (held && index === 2) {
+              assert.ok(
+                r[key].every((row) => row[index] === null),
+                code,
+              );
+              continue;
+            }
             const sum = r[key].reduce((n, row) => n + row[index], 0);
             assert.ok(Math.abs(sum / goal - 1) < 0.00001, code + " " + key);
           }
@@ -151,21 +183,27 @@ async function check() {
           r.basis?.year ?? r.year,
           r.source,
           r.basis?.total ?? r.total,
-          r.year - 1,
-          r.priorEstimated
-            ? "Modeled"
-            : r.source === "oecd"
-              ? "Published annual total"
-              : r.source === "tesouro"
-                ? "Treasury estimate"
-                : "Derived from published ratio",
-          Math.round(r.prior),
+          held ? "" : r.year - 1,
+          held
+            ? "Unavailable"
+            : r.priorEstimated
+              ? "Modeled"
+              : r.source === "oecd"
+                ? "Published annual total"
+                : r.source === "tesouro"
+                  ? "Treasury estimate"
+                  : "Derived from published ratio",
+          held ? "" : Math.round(r.prior),
           r.year,
           Math.round(r.total),
-          Math.round(prior),
+          held ? "" : Math.round(prior),
           Math.round(amount),
           prior ? ((amount / prior - 1) * 100).toFixed(4) : "",
-          r.signal ? "Federal figures and GDP" : "Nominal GDP",
+          held
+            ? "Previous GDP estimate repeated"
+            : r.signal
+              ? "Federal figures and GDP"
+              : "Nominal GDP",
           r.population,
           r.popYear,
           coverage("categories"),

@@ -153,6 +153,15 @@ export function currencyFor(code, raw) {
     }[code]?.[raw] || raw
   );
 }
+// Macao's central government covers the entire jurisdiction.
+export const partial = (code, source) => source === "taxwb" && code !== "MO";
+
+// Compare coverage before recency. A larger percentage in a different
+// year is not evidence that the source covers more of government.
+function fallbackYear(code, fallback) {
+  const years = Object.keys(fallback);
+  return years.findLast((y) => !partial(code, fallback[y][1])) ?? years.at(-1);
+}
 export function compile(amounts, levelCSV, ratios) {
   const grouped = {},
     out = {};
@@ -246,7 +255,7 @@ export function compile(amounts, levelCSV, ratios) {
         source: "oecd",
       };
     } else if (c.fallback) {
-      year = +Object.keys(c.fallback).at(-1);
+      year = +fallbackYear(code, c.fallback);
       if (year) {
         const [total, source] = c.fallback[year],
           prev = c.fallback[year - 1];
@@ -285,8 +294,7 @@ export async function refresh(key) {
   async function get(url) {
     let r = await fetch(url, {
       headers: {
-        "User-Agent":
-          "TAXDAQ/1.0 (+https://taxdaq.org/sources)",
+        "User-Agent": "TAXDAQ/1.0 (+https://taxdaq.org/sources)",
         Accept: url === treasury ? "application/json" : "text/csv",
       },
       signal: AbortSignal.timeout(55000),
