@@ -55,6 +55,21 @@ export const links = {
   mix: ["IMF · GFS COFOG", "https://data.imf.org/en/Datasets/GFS_COFOG"],
   mixType: ["IMF · GFS", "https://data.imf.org/en/Datasets/GFS_SOO"],
 };
+// Sources behind a partial breakdown, by row name.
+export const partialLinks = {
+  Healthcare: [
+    "World Bank · WHO",
+    "https://data.worldbank.org/indicator/SH.XPD.GHED.GD.ZS",
+  ],
+  Education: [
+    "World Bank · UNESCO",
+    "https://data.worldbank.org/indicator/SE.XPD.TOTL.GD.ZS",
+  ],
+  Defense: [
+    "World Bank · SIPRI",
+    "https://data.worldbank.org/indicator/MS.MIL.XPND.GD.ZS",
+  ],
+};
 // Published 2025 totals used by the spending clock.
 export const accounts = {
   BR: [
@@ -641,7 +656,78 @@ export function spendingExplanation({ props, mode, fund, row, period, t }) {
       link: links.weo,
     });
     steps = [gdpStep(r, gdp, t)];
-    if (fund)
+    const spendingStep = () =>
+      ofGDP(
+        t(
+          "Government spending, share of GDP",
+          "Gasto público em relação ao PIB",
+        ),
+        pct,
+      );
+    if (!fund && s.partial && name === "Net debt interest") {
+      steps.push(
+        ofGDP(
+          t(
+            "Net interest, share of GDP (primary balance minus overall balance)",
+            "Juros líquidos em relação ao PIB (resultado primário menos resultado nominal)",
+          ),
+          feed.years[s.sourceYear].interest,
+        ),
+      );
+      notes.push({
+        text: t(
+          "This is interest paid minus interest received by general government, not gross interest payments.",
+          "São os juros pagos menos os juros recebidos pelo governo geral, não o total de juros pagos.",
+        ),
+        links: [links.weo],
+      });
+    } else if (!fund && s.partial && name === "Not broken down") {
+      steps.push(spendingStep(), total);
+      for (const [item, value] of s.items)
+        if (item !== name)
+          steps.push({
+            op: "−",
+            label: {
+              Healthcare: t("Health", "Saúde"),
+              Education: t("Education", "Educação"),
+              Defense: t("Defense", "Defesa"),
+              "Net debt interest": t(
+                "Net debt interest",
+                "Juros líquidos da dívida",
+              ),
+            }[item],
+            value,
+            link: partialLinks[item] ?? links.weo,
+          });
+      notes.push({
+        text: t(
+          "This is total spending minus the rows above. It is not a category: no recent comparable figures split it further.",
+          "É o gasto total menos as linhas acima. Não é uma categoria: não há dados recentes comparáveis que o dividam.",
+        ),
+      });
+    } else if (!fund && s.partial && partialLinks[name]) {
+      const from = s.partial[name];
+      const link = partialLinks[name];
+      const org = name === "Healthcare" ? t("WHO", "OMS") : link[0].slice(13);
+      const article = name === "Defense" ? "do" : "da";
+      steps.push(spendingStep(), total, {
+        op: "×",
+        label: t(
+          `Share of all spending, ${from}`,
+          `Parcela do gasto total, ${from}`,
+        ),
+        value: annual / s.total,
+        unit: "share",
+        link,
+      });
+      notes.push({
+        text: t(
+          `The share divides the ${from} figure from ${org}, in percent of GDP, by IMF government spending for ${from}. It is held at that level. Definitions differ between sources.`,
+          `A parcela divide o dado de ${from} ${article} ${org}, em % do PIB, pelo gasto do governo segundo o FMI em ${from}. Ela é mantida nesse nível. As definições variam entre as fontes.`,
+        ),
+        links: [link, links.weo],
+      });
+    } else if (fund)
       steps.push(
         name === "Revenue"
           ? ofGDP(
@@ -661,13 +747,7 @@ export function spendingExplanation({ props, mode, fund, row, period, t }) {
       );
     else {
       steps.push(
-        ofGDP(
-          t(
-            "Government spending, share of GDP",
-            "Gasto público em relação ao PIB",
-          ),
-          pct,
-        ),
+        spendingStep(),
         total,
         share(feed.mix.type ? links.mixType : links.mix),
       );

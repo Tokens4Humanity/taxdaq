@@ -4,7 +4,7 @@ import { useLocale } from "./locale.js";
 import { Switch, SourceList } from "./common.jsx";
 import { slug } from "./model.js";
 import { Explain } from "./explain.jsx";
-import { spendingExplanation } from "./explain.js";
+import { spendingExplanation, partialLinks } from "./explain.js";
 import {
   Amount,
   Change,
@@ -71,7 +71,7 @@ const symbols = [
   [/Surplus/, TrendingUp],
   [/investment|capital spending/i, HardHat],
   [/revenue/i, Banknote],
-  [/Others/, CircleEllipsis],
+  [/Others|Not broken down/, CircleEllipsis],
   [/Current spending|Prior bills|Other expenses/, Wallet],
   [/funds/, Building2],
 ];
@@ -114,6 +114,19 @@ export function SpendingClock(props) {
     hasFunding,
     comparable,
   } = result || {};
+  const partial = useMemo(
+    () =>
+      spendingToDate({
+        code,
+        year,
+        profile,
+        record,
+        feed,
+        gdp,
+        fraction: 1,
+      })?.partial,
+    [code, year, profile, record, feed, gdp],
+  );
   // Index both points to the prior year so slopes are comparable across rows.
   const indexes = rows
     .filter((r) => r.previous > 0)
@@ -172,6 +185,13 @@ export function SpendingClock(props) {
                 : "Category breakdown unavailable."}
             </p>
           )}
+          {partial && !fund && (
+            <p className="spend-missing spend-partial">
+              {pt
+                ? "Detalhamento parcial. O restante não tem dados recentes comparáveis."
+                : "Partial breakdown. The rest has no comparable recent figures."}
+            </p>
+          )}
           {rows.length > 0 && (
             <div className="quotes">
               <EstimateLabels
@@ -200,7 +220,13 @@ export function SpendingClock(props) {
                 return (
                   <React.Fragment key={name}>
                     <button
-                      className={fund ? "quote" : "quote outflow"}
+                      className={
+                        fund
+                          ? "quote"
+                          : name === "Not broken down"
+                            ? "quote outflow rest"
+                            : "quote outflow"
+                      }
                       aria-expanded={expanded}
                       onClick={() => setFocus(expanded ? "" : name)}
                     >
@@ -442,41 +468,74 @@ export function SpendingSources({ code, profile, clocks, gdp, spending }) {
                   "We apply this general government expenditure share to projected nominal GDP. Revenue equals spending plus the fiscal balance.",
                   "Aplicamos a parcela de gastos do governo geral ao PIB nominal projetado. A receita equivale à despesa mais o resultado fiscal.",
                 )}{" "}
-                {s.mixYear && spending.mix.type
-                  ? t(
-                      "Expense shares use the general government statement of operations. Unallocated includes investment and any missing categories.",
-                      "As parcelas usam o demonstrativo de operações do governo geral. A parte não atribuída inclui investimentos e categorias ausentes.",
-                    ) +
-                    " (" +
-                    s.mixYear +
-                    ")."
-                  : s.mixYear
+                {s.partial
+                  ? ""
+                  : s.mixYear && spending.mix.type
                     ? t(
-                        "Functional shares come from the latest complete general government breakdown",
-                        "As parcelas por função vêm do detalhamento completo mais recente do governo geral",
+                        "Expense shares use the general government statement of operations. Unallocated includes investment and any missing categories.",
+                        "As parcelas usam o demonstrativo de operações do governo geral. A parte não atribuída inclui investimentos e categorias ausentes.",
                       ) +
                       " (" +
                       s.mixYear +
                       ")."
-                    : t(
-                        "No recent complete breakdown by function is available.",
-                        "Não há detalhamento recente completo por função.",
-                      )}
+                    : s.mixYear
+                      ? t(
+                          "Functional shares come from the latest complete general government breakdown",
+                          "As parcelas por função vêm do detalhamento completo mais recente do governo geral",
+                        ) +
+                        " (" +
+                        s.mixYear +
+                        ")."
+                      : t(
+                          "No recent complete breakdown by function is available.",
+                          "Não há detalhamento recente completo por função.",
+                        )}
               </p>
+              {s.partial && (
+                <p>
+                  {t("Partial breakdown:", "Detalhamento parcial:")}{" "}
+                  {Object.entries(s.partial)
+                    .map(
+                      ([name, from]) =>
+                        tr(plainNames[name] ?? name) + " " + from,
+                    )
+                    .join(", ")}
+                  .{" "}
+                  {t(
+                    "Health (WHO), education (UNESCO) and defense (SIPRI) come through the World Bank. Each is divided by IMF government spending for the same year and held at that share. Definitions and government coverage differ between these sources, so the rows are not a single accounting table. Net interest is the IMF primary balance minus the overall balance: interest paid net of interest received. Not broken down is the rest of total spending. Fixed shares grow with total spending; interest follows its own IMF figure.",
+                    "Saúde (OMS), educação (UNESCO) e defesa (SIPRI) vêm do Banco Mundial. Cada valor é dividido pelo gasto do governo segundo o FMI no mesmo ano e mantido nessa parcela. As definições e a cobertura do governo variam entre as fontes, por isso as linhas não formam uma única tabela contábil. Os juros líquidos são o resultado primário menos o resultado nominal do FMI: juros pagos menos juros recebidos. “Não detalhado” é o restante do gasto total. Parcelas fixas crescem com o gasto total; os juros seguem o próprio dado do FMI.",
+                  )}
+                </p>
+              )}
               <SourceList
                 items={[
                   [
                     "IMF · World Economic Outlook",
                     "https://data.imf.org/en/Datasets/WEO",
                   ],
-                  [
-                    spending.mix?.type
-                      ? "IMF · GFS Statement of Operations"
-                      : "IMF · GFS COFOG",
-                    spending.mix?.type
-                      ? "https://data.imf.org/en/Datasets/GFS_SOO"
-                      : "https://data.imf.org/en/Datasets/GFS_COFOG",
-                  ],
+                  ...(s.partial
+                    ? [
+                        ...Object.keys(s.partial)
+                          .filter((name) => partialLinks[name])
+                          .map((name) => partialLinks[name]),
+                        [
+                          t(
+                            "Method note: partial breakdowns",
+                            "Nota de método: detalhamento parcial",
+                          ),
+                          "https://github.com/Tokens4Humanity/taxdaq/blob/main/research/spending-partial.md",
+                        ],
+                      ]
+                    : [
+                        [
+                          spending.mix?.type
+                            ? "IMF · GFS Statement of Operations"
+                            : "IMF · GFS COFOG",
+                          spending.mix?.type
+                            ? "https://data.imf.org/en/Datasets/GFS_SOO"
+                            : "https://data.imf.org/en/Datasets/GFS_COFOG",
+                        ],
+                      ]),
                 ]}
               />
             </>

@@ -93,6 +93,10 @@ export const budgets = {
   },
 };
 
+// A table describes spending for its own year and the six after it.
+export const usableMix = (mix, year) =>
+  !!mix && mix.year <= year && mix.year >= year - 6;
+
 function allocation(labels, weights, total) {
   const sum = weights.reduce((a, b) => a + b, 0);
   return labels.map((name, i) => [name, (total * weights[i]) / sum]);
@@ -108,6 +112,7 @@ export function spendingToDate({
   record,
   feed,
   byService = false,
+  breakdownYear,
 }) {
   const y = Number(year);
   const budget = budgets[code];
@@ -187,12 +192,35 @@ export function spendingToDate({
   const scale = (record.forecast * fraction) / 100;
   const total = pct * scale;
   const mix = feed.mix;
-  const items =
-    mix && mix.year <= y && mix.year >= y - 6
-      ? allocation(mix.type ? types : functions, mix.weights, total).filter(
-          ([, v], i) => mix.weights[i] > 0,
-        )
-      : [];
+  // A comparison year can borrow the breakdown of the year it is compared with.
+  const chosen = breakdownYear ?? y;
+  const items = usableMix(mix, chosen)
+    ? allocation(mix.type ? types : functions, mix.weights, total).filter(
+        ([, v], i) => mix.weights[i] > 0,
+      )
+    : [];
+  // Without a full table, show what is published and leave the rest unnamed.
+  let partial = null;
+  if (!items.length && feed.partial) {
+    const known = [],
+      years = {};
+    for (const name of ["Healthcare", "Education", "Defense"]) {
+      const [shareYear, share] = feed.partial[name] ?? [];
+      if (!usableMix({ year: shareYear }, chosen)) continue;
+      known.push([name, (total * share) / 100]);
+      years[name] = shareYear;
+    }
+    const interest = feed.years[sourceYear].interest;
+    if (known.length && interest > 0) {
+      known.push(["Net debt interest", interest * scale]);
+      years["Net debt interest"] = sourceYear;
+    }
+    const rest = total - known.reduce((sum, [, v]) => sum + v, 0);
+    if (known.length && rest >= 0) {
+      items.push(...known, ["Not broken down", rest]);
+      partial = years;
+    }
+  }
   const funding =
     balance == null || balance < -pct
       ? []
@@ -209,14 +237,19 @@ export function spendingToDate({
     funding,
     sourceYear,
     basis: "imf",
-    mixYear: items.length ? mix.year : null,
+    mixYear: items.length && !partial ? mix.year : null,
+    partial,
   };
 }
 
 // Group only a tail of multiple small categories. Funding is a separate
 // reconciliation, so its rows must never be combined with expenses.
 export function spendingRows(items, total) {
-  const sorted = [...items].sort((a, b) => b[1] - a[1]);
+  // The remainder is not a category: it stays last and is never grouped.
+  const rest = items.filter(([name]) => name === "Not broken down");
+  const sorted = items
+    .filter(([name]) => name !== "Not broken down")
+    .sort((a, b) => b[1] - a[1]);
   const main = [],
     small = [];
   for (const row of sorted) {
@@ -226,11 +259,13 @@ export function spendingRows(items, total) {
       "Education",
       "Defense",
       "National security",
+      "Net debt interest",
     ].includes(name);
     (value < total * 0.01 && !keep ? small : main).push(row);
   }
-  if (small.length < 2) return sorted;
-  return [...main, ["Others", small.reduce((sum, [, v]) => sum + v, 0), small]];
+  if (small.length < 2) return [...sorted, ...rest];
+  const others = ["Others", small.reduce((sum, [, v]) => sum + v, 0), small];
+  return [...main, others, ...rest];
 }
 
 // Compare the same set of category names in both years, even for "Others".
@@ -248,7 +283,11 @@ export function spendingSeries(props, mode) {
   };
   const prior =
     gdp?.[year]?.method !== "held" && previousGDP?.currency === record.currency
-      ? spendingToDate(before)
+      ? // Never compare partial rows with an older full table.
+        spendingToDate({
+          ...before,
+          ...(current.partial && { breakdownYear: year }),
+        })
       : null;
   const fund =
     (mode === "funding" && current.funding?.length > 0) ||
@@ -259,6 +298,10 @@ export function spendingSeries(props, mode) {
     : spendingRows(current.items, current.total);
   const fiscal = current.basis === "budget" && !budgets[props.code].values;
   const priorRows = new Map(prior?.[key]);
+  // The remainder is comparable only if both years name the same other rows.
+  const names = (list) => list?.map(([name]) => name).join();
+  if (!fund && current.partial && names(prior?.items) !== names(current.items))
+    priorRows.delete("Not broken down");
   const firstHalf = fiscal
     ? new Map(spendingToDate({ ...options, fraction: 181 / 365 }).items)
     : null;

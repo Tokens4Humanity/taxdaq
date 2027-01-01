@@ -1,0 +1,99 @@
+{
+  "generated": "2027-01-01",
+  "units": "Differences are partial minus official. Functions: percentage points of total spending. Interest: percentage points of GDP.",
+  "functions": {
+    "Healthcare": {
+      "n": 58,
+      "median": -0.26,
+      "medianAbsolute": 1.77,
+      "p90Absolute": 5.93,
+      "maxAbsolute": 13.96
+    },
+    "Education": {
+      "n": 60,
+      "median": 0.05,
+      "medianAbsolute": 1.4,
+      "p90Absolute": 4.02,
+      "maxAbsolute": 10.11
+    },
+    "Defense": {
+      "n": 63,
+      "median": 0.49,
+      "medianAbsolute": 0.79,
+      "p90Absolute": 2.6,
+      "maxAbsolute": 8.92
+    }
+  },
+  "netMinusGrossInterest": {
+    "n": 64,
+    "median": -0.22,
+    "medianAbsolute": 0.27,
+    "p90Absolute": 1.02,
+    "maxAbsolute": 2.61
+  },
+  "coverage": {
+    "all": {
+      "countries": 195,
+      "population": 8124330582
+    },
+    "functionTable": {
+      "countries": 72,
+      "population": 3511525475
+    },
+    "expenseTypeTable": {
+      "countries": 24,
+      "population": 730851990
+    },
+    "partial": {
+      "countries": 92,
+      "population": 3835546043
+    },
+    "none": {
+      "countries": 7,
+      "population": 46407074
+    },
+    "shares": {
+      "Healthcare": 92,
+      "Education": 79,
+      "Defense": 69
+    },
+    "netInterest": 85
+  },
+  "missing": {
+    "AW": {
+      "Healthcare": null,
+      "Education": [2021, 12.54],
+      "Defense": null
+    },
+    "DJ": {
+      "Healthcare": [2023, 4.87],
+      "Education": null,
+      "Defense": null
+    },
+    "LI": {
+      "Healthcare": [2023, 16.4],
+      "Education": null,
+      "Defense": null
+    },
+    "FM": {
+      "Healthcare": [2023, 2.9],
+      "Education": null,
+      "Defense": null
+    },
+    "PR": {
+      "Healthcare": null,
+      "Education": [2024, 19.36],
+      "Defense": null
+    },
+    "YE": {
+      "Healthcare": [2023, 3.36],
+      "Education": null,
+      "Defense": null
+    },
+    "TW": {
+      "Healthcare": null,
+      "Education": null,
+      "Defense": null
+    }
+  }
+}
