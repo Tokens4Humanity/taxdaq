@@ -610,6 +610,9 @@ def study(rows, place):
     # "Gaps under three times only" holds for the distant gaps too, which test 1 compares with the near ones.
     small = [{**o, **{f: o[f] if abs(o[f]) < limit else math.nan for f in ("far_same_state", "far_other_state")}}
              for o in found if abs(o["log_gap"]) < limit]
+    # Keep the full-precision exclusion count alongside the count from the
+    # published, five-decimal log gaps. Rounding can move a row across log(3).
+    main["counts"]["excluded_at_full_precision"] = len(found) - len(small)
     samples = {
         "under_three_times": lambda: (small, total, unmatched),
         "bps_only": lambda: sample(lambda r: r["source"] == "B"),

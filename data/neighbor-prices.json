@@ -10,7 +10,8 @@
   "medicines": 970,
   "states": 19,
   "same_seller": 1316,
-  "over_three_times": 449
+  "over_three_times": 449,
+  "excluded_at_full_precision": 451
  },
  "fields": [
   "pair",

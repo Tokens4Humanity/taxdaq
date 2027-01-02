@@ -27,7 +27,10 @@ We used city purchases from Compras.gov.br and the Banco de Preços em Saúde (B
 | Medicines (catalog code and unit)                   |     970 |
 | States                                              |      19 |
 | Comparisons with the same seller                    |   1,316 |
-| Gaps where one price was three times higher or more |     449 |
+| Price ratio ≥ 3 using full precision                |     451 |
+| Price ratio ≥ 3 using published rounded log gaps    |     449 |
+
+The sensitivity check used full precision and kept 9,591 of 10,042 comparisons. Rounding the log gaps to five decimals before counting puts two more comparisons below the cutoff. The descriptive counts below use the rounded data.
 
 Only cities in these two systems are here. They are not a sample of Brazil.
 
@@ -49,6 +52,8 @@ We replaced one neighbor with a distant city, at least 150 km away. The plan's r
 The other-state result is secondary and also mixes in other differences between states. It depends heavily on one state, the one with the most comparisons. Without it, the ratio is 0.90 (0.74 to 1.18). This was also added after the results.
 
 ### 2. Does the seller matter?
+
+“Same seller” requires two matching, nonempty supplier IDs. The “different sellers” group also includes any comparisons with missing IDs. The published rows do not distinguish those cases.
 
 The rule: the seller matters if the gap with different sellers is at least 1.25 times as large, and the range stays above 1.
 

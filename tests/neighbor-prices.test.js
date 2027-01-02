@@ -174,6 +174,13 @@ test("the counts match the observations", () => {
     over_three_times: rows.filter((r) => Math.abs(r.log_gap) > Math.log(3))
       .length,
   };
+  const excluded = rows.length - checks.under_three_times.counts.observations;
+  assert.equal(counts.excluded_at_full_precision, excluded);
+  // Only observations within half a rounding unit can change sides.
+  const possible = rows.filter(
+    (r) => Math.abs(Math.abs(r.log_gap) - Math.log(3)) <= 0.000005,
+  );
+  assert.ok(Math.abs(excluded - found.over_three_times) <= possible.length);
   for (const [name, value] of Object.entries(found))
     assert.equal(counts[name], value, name);
   for (const name of ["city_purchases", "unmatched_purchases"])
