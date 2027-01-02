@@ -115,4 +115,8 @@ The three World Bank series come from its
 [API v2](https://api.worldbank.org/v2/). The WHO and UNESCO data are available
 through the World Bank under CC BY 4.0. SIPRI data are under
 [SIPRI's own terms](https://www.sipri.org/about/terms-and-conditions); TAXDAQ
-stores only the latest derived share per country and credits SIPRI.
+stores only the latest derived share per country.
+
+Information from the Stockholm International Peace Research Institute (SIPRI)
+[Military Expenditure Database](https://doi.org/10.55163/CQGC9685).
+Commercial reuse requires SIPRI authorization.

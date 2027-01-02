@@ -97,6 +97,25 @@ export const budgets = {
 export const usableMix = (mix, year) =>
   !!mix && mix.year <= year && mix.year >= year - 6;
 
+export const validShare = (share) =>
+  Number.isFinite(share) && share > 0 && share < 50;
+
+// Recheck cached shares at display time too. A new year can age out one
+// category or change the share of interest before the next feed refresh.
+export function partialBreakdown(entries, year, spending) {
+  const partial = {};
+  let sum =
+    spending?.interest > 0 ? (spending.interest / spending.pct) * 100 : 0;
+  for (const name of ["Healthcare", "Education", "Defense"]) {
+    const entry = entries?.[name];
+    if (!usableMix({ year: entry?.[0] }, year) || !validShare(entry[1]))
+      continue;
+    partial[name] = entry;
+    sum += entry[1];
+  }
+  return Object.keys(partial).length >= 2 && sum <= 85 ? partial : null;
+}
+
 function allocation(labels, weights, total) {
   const sum = weights.reduce((a, b) => a + b, 0);
   return labels.map((name, i) => [name, (total * weights[i]) / sum]);
@@ -201,25 +220,22 @@ export function spendingToDate({
     : [];
   // Without a full table, show what is published and leave the rest unnamed.
   let partial = null;
-  if (!items.length && feed.partial) {
-    const known = [],
-      years = {};
-    for (const name of ["Healthcare", "Education", "Defense"]) {
-      const [shareYear, share] = feed.partial[name] ?? [];
-      if (!usableMix({ year: shareYear }, chosen)) continue;
-      known.push([name, (total * share) / 100]);
-      years[name] = shareYear;
+  const breakdown =
+    !items.length &&
+    partialBreakdown(feed.partial, chosen, feed.years[sourceYear]);
+  if (breakdown) {
+    partial = {};
+    for (const [name, [shareYear, share]] of Object.entries(breakdown)) {
+      items.push([name, (total * share) / 100]);
+      partial[name] = shareYear;
     }
     const interest = feed.years[sourceYear].interest;
-    if (known.length && interest > 0) {
-      known.push(["Net debt interest", interest * scale]);
-      years["Net debt interest"] = sourceYear;
+    if (interest > 0) {
+      items.push(["Net debt interest", interest * scale]);
+      partial["Net debt interest"] = sourceYear;
     }
-    const rest = total - known.reduce((sum, [, v]) => sum + v, 0);
-    if (known.length && rest >= 0) {
-      items.push(...known, ["Not broken down", rest]);
-      partial = years;
-    }
+    const rest = total - items.reduce((sum, [, v]) => sum + v, 0);
+    items.push(["Not broken down", rest]);
   }
   const funding =
     balance == null || balance < -pct

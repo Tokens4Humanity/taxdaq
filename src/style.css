@@ -5188,11 +5188,15 @@ body:has(.sal-audit[open]) {
 }
 .explain .audit-rows > .audit-result {
   align-items: center;
+  flex-wrap: wrap;
+  row-gap: 4px;
   padding: 12px;
   border-top: 0;
   color: var(--gold);
 }
 .explain .audit-result dd {
+  max-width: 100%;
+  margin-left: auto;
   color: inherit;
   font-size: 19px;
   font-weight: 600;

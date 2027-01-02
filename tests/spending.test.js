@@ -366,6 +366,32 @@ test("A World Bank outage keeps the shares already published", async () => {
     console.error = log;
   }
 });
+test("Cached spending shares must still qualify in the display year", () => {
+  const show = (defenseYear, defense, fraction = 1) =>
+    spendingToDate({
+      code: "SD",
+      year: 2028,
+      fraction,
+      record: { forecast: 1000, currency: "SDG" },
+      feed: {
+        years: { 2028: { pct: 20, balance: -3, interest: 2 } },
+        partial: { Healthcare: [2023, 35], Defense: [defenseYear, defense] },
+      },
+    });
+  for (const rejected of [
+    show(2021, 9.41),
+    show(2022, 40.01),
+    show(2022, -1),
+    show(2022, 40.01, 0),
+  ]) {
+    assert.equal(rejected.partial, null);
+    assert.deepEqual(rejected.items, []);
+    assert.ok(rejected.funding.length);
+  }
+  assert.equal(show(2022, 40).items.at(-1)[1], 30);
+  assert.equal(show(2022, 40, 0).partial.Defense, 2022);
+});
+
 test("The remainder reconciles to the total and sorts last", () => {
   const record = { forecast: 1000, currency: "INR" };
   const row = build(india).IN;

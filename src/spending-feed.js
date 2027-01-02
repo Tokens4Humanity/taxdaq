@@ -1,6 +1,11 @@
 import { names } from "./model.js";
 import { json } from "./current.js";
-import { budgets, usableMix } from "./spending.js";
+import {
+  budgets,
+  usableMix,
+  partialBreakdown,
+  validShare,
+} from "./spending.js";
 
 const base = "https://api.imf.org/external/sdmx/3.0/data/dataflow/";
 const indicators = Array.from(
@@ -59,10 +64,6 @@ export function worldRows(response) {
     throw Error("Incomplete World Bank response");
   return rows;
 }
-
-const usable = (entry, year) =>
-  entry && entry[0] >= year - 6 && entry[0] <= year;
-const validShare = (share) => share > 0 && share < 50;
 
 // Share of total spending for the latest year that has both observations.
 export function spendingShare(values, totals, year) {
@@ -168,13 +169,11 @@ export function spendingFeed(
       const entry = world[name]
         ? spendingShare(world[name][worldId(code)], annual[id], year)
         : previous[code]?.partial?.[name];
-      if (usable(entry, year) && validShare(entry[1])) partial[name] = entry;
+      partial[name] = entry;
     }
     const shown = years[[year, year - 1, year - 2].find((y) => years[y])];
-    const interest = shown?.interest ? (shown.interest / shown.pct) * 100 : 0;
-    const sum = Object.values(partial).reduce((v, [, s]) => v + s, interest);
-    if (Object.keys(partial).length >= 2 && sum <= 85)
-      output[code].partial = partial;
+    const breakdown = partialBreakdown(partial, year, shown);
+    if (breakdown) output[code].partial = breakdown;
   }
   if (Object.values(output).filter((r) => r.years[year]).length < 160)
     throw Error("Incomplete IMF spending data");
