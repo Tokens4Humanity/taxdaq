@@ -25,7 +25,7 @@ import { indicator } from "../src/insights.js";
 import { revenueGap, procurementScenario } from "../src/gap.js";
 import { projectClock } from "../src/projection.js";
 import { brazilClock } from "../src/brazil.js";
-import { spendingAmounts, spendingSeries } from "../src/spending.js";
+import { spendingAmounts, spendingSeries, usableMix } from "../src/spending.js";
 import { portfolio, returns, measured } from "../src/public-outcomes.js";
 import { projection } from "../src/debt.js";
 import { loanCost, payoff } from "../src/installments.js";
@@ -190,6 +190,73 @@ test("Spending steps reproduce every row", () => {
       }
     }
   assert.ok(count > 1000, count);
+});
+
+test("Partial breakdown steps name their sources", () => {
+  const seen = new Set();
+  for (const code of known.filter(
+    (k) => feed[k]?.partial && !usableMix(feed[k].mix, 2026),
+  )) {
+    const { r, clock, time } = setup(code, moments[1]);
+    const props = {
+      code,
+      year: 2026,
+      record: r,
+      gdp: gdp[code],
+      feed: feed[code],
+      days: time.days,
+      seconds: time.seconds,
+      fractions: clock.fractions,
+    };
+    const result = spendingSeries(props, "items");
+    if (!result?.hasItems) continue;
+    assert.equal(result.rows.at(-1).name, "Not broken down", code);
+    for (const row of result.rows) {
+      const [a, b] = [en, pt].map((t) =>
+        spendingExplanation({
+          props,
+          mode: "items",
+          fund: false,
+          row,
+          period: "ytd",
+          t,
+        }),
+      );
+      near(
+        a.steps,
+        spendingAmounts(row, "ytd", props).amount,
+        code + " " + row.name,
+      );
+      a.notes.forEach((n, i) => assert.notEqual(n.text, b.notes[i].text));
+      const urls = a.steps.map((step) => step.link?.[1] ?? "").join(" ");
+      if (row.name === "Net debt interest") {
+        assert.match(a.steps[1].label, /primary balance minus overall/);
+        assert.match(a.notes[0].text, /minus interest received/);
+      } else if (row.name === "Not broken down") {
+        assert.equal(
+          a.steps.filter((step) => step.op === "−").length,
+          result.rows.length - 1,
+          code,
+        );
+      } else {
+        const indicator = {
+          Healthcare: /GHED/,
+          Education: /SE\.XPD/,
+          Defense: /MS\.MIL/,
+        }[row.name];
+        assert.match(urls, indicator, code);
+        assert.match(a.notes[0].text, /(WHO|UNESCO|SIPRI)/);
+      }
+      seen.add(row.name);
+    }
+  }
+  assert.deepEqual([...seen].sort(), [
+    "Defense",
+    "Education",
+    "Healthcare",
+    "Net debt interest",
+    "Not broken down",
+  ]);
 });
 
 test("Spending notes link the reports for the current year", () => {

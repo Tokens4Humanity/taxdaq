@@ -4387,6 +4387,26 @@ body:has(.sal-audit[open]) {
   color: var(--dim);
   font-size: 14px;
 }
+.spend-partial {
+  margin: 14px 0 0;
+}
+.spend-partial + .quotes {
+  margin-top: 6px;
+}
+.outlays .quote.rest,
+.outlays .quote.rest i {
+  color: var(--dim);
+}
+.outlays .quote.rest > span {
+  color: var(--dim);
+}
+.outlays .quote.rest > span:first-child {
+  font-weight: 400;
+}
+.outlays .quote.rest .spark,
+.outlays .quote.rest > span:last-child {
+  opacity: 0.55;
+}
 #spending {
   scroll-margin-top: 24px;
 }

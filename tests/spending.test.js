@@ -7,7 +7,17 @@ import {
   spendingRows,
   spendingSeries,
   spendingAmounts,
+  usableMix,
 } from "../src/spending.js";
+import {
+  spendingFeed,
+  spendingShare,
+  fillPartial,
+  fetchSpending,
+  fiscalUrl,
+  worldRows,
+} from "../src/spending-feed.js";
+import { names } from "../src/model.js";
 import { projectClock } from "../src/projection.js";
 import { brazilClock } from "../src/brazil.js";
 import { forLanguage } from "../src/locale.js";
@@ -218,5 +228,300 @@ test("All country windows reconcile to local calendar-year estimates", () => {
         spendingToDate({ ...props, fraction: f, byService: true }).total;
       near(sum, value(frac) - value(frac - elapsed / days));
     }
+  }
+});
+
+// A minimal SDMX response: rows of [country, indicator, year, value].
+function sdmx(rows) {
+  const ids = (i) => [...new Set(rows.map((r) => r[i]))];
+  const [countries, metrics, years] = [0, 1, 2].map(ids);
+  const series = {};
+  for (const [code, metric, year, value] of rows) {
+    const key = countries.indexOf(code) + ":" + metrics.indexOf(metric);
+    (series[key] ??= { observations: {} }).observations[years.indexOf(year)] = [
+      String(value),
+    ];
+  }
+  const dimension = (id, values) => ({
+    id,
+    values: values.map((v) => ({ id: v })),
+  });
+  return {
+    data: {
+      structures: [
+        {
+          dimensions: {
+            series: [
+              dimension("COUNTRY", countries),
+              dimension("INDICATOR", metrics),
+            ],
+            observation: [{ values: years.map((value) => ({ value })) }],
+          },
+        },
+      ],
+      dataSets: [{ series }],
+    },
+  };
+}
+// Every country spends 20% of GDP and pays net interest of 2% of GDP.
+const weo = (change = {}) =>
+  sdmx(
+    Object.keys(names).flatMap((code) => {
+      const id = { XK: "KOS", PS: "WBG" }[code] || names[code].iso3;
+      return [2020, 2021, 2024, 2025, 2026].flatMap((year) => {
+        const row = {
+          GGX_NGDP: 20,
+          GGXCNL_NGDP: -3,
+          GGXONLB_NGDP: -1,
+          ...change,
+        };
+        return Object.entries(row)
+          .filter(([, v]) => v != null)
+          .map(([metric, v]) => [id, metric, year, v]);
+      });
+    }),
+  );
+const world = (health, education, defense) => ({
+  Healthcare: health && { IND: health, XKX: health, PSE: health },
+  Education: education && { IND: education },
+  Defense: defense && { IND: defense },
+});
+const build = (values, previous, totals = weo()) =>
+  spendingFeed(totals, null, 2026, previous, null, values);
+const india = world({ 2024: 2 }, { 2025: 3 }, { 2026: 1 });
+
+test("Partial shares use the latest year with both figures, as a share of spending", () => {
+  const out = build(india);
+  assert.deepEqual(out.IN.partial, {
+    Healthcare: [2024, 10],
+    Education: [2025, 15],
+    Defense: [2026, 5],
+  });
+  assert.equal(out.IN.years[2026].interest, 2);
+  assert.deepEqual(Object.keys(out.IN.years), ["2024", "2025", "2026"]);
+  for (const code of ["BR", "US", "CA", "MX", "CU", "CK", "NU"])
+    assert.equal(out[code].partial, undefined, code);
+  assert.deepEqual(
+    build(world({ 2024: 2 }, { 2023: 3, 2024: 4 })).IN.partial.Education,
+    [2024, 20],
+  );
+  assert.match(fiscalUrl(2026), /GGXONLB_NGDP.*startPeriod=2020/);
+});
+test("Partial shares stay inside their bounds", () => {
+  const totals = { 2019: { GGX_NGDP: 20 }, 2020: { GGX_NGDP: 20 } };
+  assert.deepEqual(spendingShare({ 2020: 2 }, totals, 2026), [2020, 10]);
+  assert.equal(spendingShare({ 2019: 2 }, totals, 2026), null);
+  assert.equal(spendingShare({ 2020: 10 }, totals, 2026), null);
+  assert.equal(spendingShare({ 2020: 0 }, totals, 2026), null);
+  assert.deepEqual(spendingShare({ 2020: 9.99 }, totals, 2026), [2020, 49.95]);
+  assert.equal(build(world({ 2025: 2 })).IN.partial, undefined);
+  assert.equal(build(world({ 2025: 2 }, { 2025: 12 })).IN.partial, undefined);
+  // Interest is 10% of spending: shares may add to 75%, not more.
+  const at = (defense) =>
+    build(world({ 2025: 6 }, { 2025: 6 }, { 2025: defense })).IN.partial;
+  assert.ok(at(3));
+  assert.equal(at(3.01), undefined);
+});
+test("Interest is only stored when positive and only without a full table", () => {
+  for (const GGXONLB_NGDP of [-3, -4, null]) {
+    const out = build(india, {}, weo({ GGXONLB_NGDP }));
+    assert.equal(out.IN.years[2026].interest, undefined);
+  }
+  const mix = { year: 2025, weights: Array(10).fill(10) };
+  const previous = { IN: { mix, years: { 2026: { pct: 20, interest: 9 } } } };
+  const out = build(india, previous);
+  assert.equal(out.IN.partial, undefined);
+  assert.equal(out.IN.years[2026].interest, undefined);
+  assert.equal(previous.IN.years[2026].interest, 9);
+});
+test("A World Bank outage keeps the shares already published", async () => {
+  const previous = build(india);
+  const out = build(world(null, { 2025: 4 }, null), previous);
+  assert.deepEqual(out.IN.partial, {
+    Healthcare: [2024, 10],
+    Education: [2025, 20],
+    Defense: [2026, 5],
+  });
+  assert.throws(() => worldRows([{ message: "error" }]));
+  assert.throws(() => worldRows([{ pages: 1 }, []]));
+  const original = globalThis.fetch,
+    log = console.error,
+    year = new Date().getUTCFullYear();
+  const totals = weo();
+  totals.data.structures[0].dimensions.observation[0].values.forEach(
+    (v) => (v.value += year - 2026),
+  );
+  globalThis.fetch = async (url) => {
+    if (url.includes("worldbank")) throw Error("offline");
+    if (url.includes("/WEO/")) return Response.json(totals);
+    return new Response("", { status: 500 });
+  };
+  console.error = () => {};
+  try {
+    const old = structuredClone(previous);
+    old.IN.partial = { Healthcare: [year - 1, 7], Defense: [year, 8] };
+    assert.deepEqual((await fetchSpending(old)).IN.partial, old.IN.partial);
+  } finally {
+    globalThis.fetch = original;
+    console.error = log;
+  }
+});
+test("The remainder reconciles to the total and sorts last", () => {
+  const record = { forecast: 1000, currency: "INR" };
+  const row = build(india).IN;
+  const args = { code: "IN", year: 2026, fraction: 1, record, feed: row };
+  const out = spendingToDate(args);
+  assert.deepEqual(out.items, [
+    ["Healthcare", 20],
+    ["Education", 30],
+    ["Defense", 10],
+    ["Net debt interest", 20],
+    ["Not broken down", 120],
+  ]);
+  assert.equal(out.basis, "imf");
+  assert.equal(out.mixYear, null);
+  assert.deepEqual(out.partial, {
+    Healthcare: 2024,
+    Education: 2025,
+    Defense: 2026,
+    "Net debt interest": 2026,
+  });
+  const plain = spendingToDate({
+    ...args,
+    feed: { years: { 2026: { pct: 20, balance: -3 } } },
+  });
+  assert.deepEqual(plain.items, []);
+  assert.equal(plain.partial, null);
+  assert.deepEqual(plain.funding, out.funding);
+  const noInterest = spendingToDate({
+    ...args,
+    feed: { ...row, years: { 2026: { pct: 20, balance: -3 } } },
+  });
+  assert.deepEqual(
+    noInterest.items.map(([k]) => k),
+    ["Healthcare", "Education", "Defense", "Not broken down"],
+  );
+  assert.equal(noInterest.items.at(-1)[1], 140);
+  const small = [
+    ["Healthcare", 0.1],
+    ["Education", 0.1],
+    ["Defense", 0.1],
+    ["Net debt interest", 0.1],
+    ["Not broken down", 0.5],
+  ];
+  assert.deepEqual(
+    spendingRows(small, 100).map(([k]) => k),
+    small.map(([k]) => k),
+  );
+  assert.equal(spendingRows(out.items, out.total).at(-1)[0], "Not broken down");
+  const grouped = [
+    ["A", 0.1],
+    ["B", 0.1],
+    ["Not broken down", 99],
+  ];
+  assert.deepEqual(
+    spendingRows(grouped, 100).map(([k]) => k),
+    ["Others", "Not broken down"],
+  );
+});
+test("A stored feed from before partial shares is filled from the snapshot", () => {
+  const bundled = build(india);
+  const old = structuredClone(bundled);
+  delete old.IN.partial;
+  for (const row of Object.values(old))
+    for (const v of Object.values(row.years)) delete v.interest;
+  old.IN.years[2026].pct = 25;
+  const filled = fillPartial(old, bundled, 2026);
+  assert.deepEqual(filled.IN.partial, bundled.IN.partial);
+  assert.deepEqual(filled.IN.years[2026], {
+    pct: 25,
+    balance: -3,
+    interest: 2,
+  });
+  assert.equal(old.IN.partial, undefined);
+  // Once a stored feed has either field, its own gaps are kept.
+  const fresh = build(world({ 2025: 2 }, { 2025: 2 }));
+  fresh.XK = { years: { 2026: { pct: 20 } } };
+  assert.equal(fillPartial(fresh, bundled, 2026), fresh);
+  const mix = { year: 2025, weights: Array(10).fill(10) };
+  const table = { IN: { mix, years: old.IN.years } };
+  assert.equal(fillPartial(table, bundled, 2026).IN, table.IN);
+  table.IN.mix = { ...mix, year: 2019 };
+  assert.deepEqual(
+    fillPartial(table, bundled, 2026).IN.partial,
+    bundled.IN.partial,
+  );
+});
+test("A table too old to show gets a partial breakdown, compared like with like", () => {
+  const mix = { year: 2020, weights: Array(10).fill(10) };
+  const values = world({ 2024: 2 }, { 2025: 3 }, { 2025: 1 });
+  const row = build(values, { IN: { mix, years: {} } }).IN;
+  assert.equal(row.partial, undefined, "2020 still counts in 2026");
+  const old = { year: 2019, weights: mix.weights };
+  const stale = build(values, { IN: { mix: old, years: {} } }).IN;
+  assert.equal(stale.mix, old);
+  assert.ok(stale.partial);
+  assert.equal(stale.years[2026].interest, 2);
+  const record = { forecast: 1000, prior: 1, currency: "INR" };
+  const gdp = {
+    2025: { forecast: 900, currency: "INR" },
+    2026: { forecast: 1000, currency: "INR" },
+  };
+  // The 2019 table covers 2025 but not 2026.
+  const props = { code: "IN", year: 2026, record, gdp, feed: stale };
+  assert.ok(usableMix(old, 2025) && !usableMix(old, 2026));
+  for (const { name, annual, previous } of spendingSeries(props, "items").rows)
+    assert.ok(Math.abs(annual / previous - 1000 / 900) < 1e-9, name);
+  // Without last year's interest the two remainders are not the same thing.
+  const years = { ...stale.years, 2025: { pct: 20, balance: -3 } };
+  const { rows } = spendingSeries(
+    { ...props, feed: { ...stale, years } },
+    "items",
+  );
+  assert.equal(rows.at(-1).previous, null);
+  assert.ok(rows[0].previous > 0);
+});
+test("No clock shows an expired table with nothing when shares qualify", () => {
+  let count = 0;
+  for (const code of Object.keys(clocks)) {
+    const row = feed[code];
+    if (!row?.mix || usableMix(row.mix, 2027) || !row.partial) continue;
+    const props = inputs(code, 2027);
+    const out = spendingToDate({ ...props, fraction: 1 });
+    assert.equal(out.items.at(-1)?.[0], "Not broken down", code);
+    const before = spendingToDate({
+      ...props,
+      year: 2026,
+      record: inputs(code, 2026).record,
+      fraction: 1,
+      breakdownYear: 2027,
+    });
+    assert.ok(before.partial, code);
+    count++;
+  }
+  assert.ok(count >= 3);
+});
+test("The bundled snapshot fills gaps without touching full tables", () => {
+  for (const code of ["IN", "NG", "BD"]) {
+    assert.ok(feed[code].partial, code);
+    const out = spendingToDate({ ...inputs(code), fraction: 0.5 });
+    assert.equal(out.items.at(-1)[0], "Not broken down", code);
+    near(
+      out.items.reduce((sum, [, v]) => sum + v, 0),
+      out.total,
+    );
+  }
+  for (const [code, row] of Object.entries(feed)) {
+    if (usableMix(row.mix, 2027)) {
+      assert.equal(row.partial, undefined, code);
+      for (const v of Object.values(row.years))
+        assert.equal(v.interest, undefined, code);
+    }
+    for (const v of Object.values(row.years))
+      assert.ok(v.interest === undefined || v.interest > 0, code);
+    const shares = Object.values(row.partial ?? {});
+    if (row.partial) assert.ok(shares.length >= 2, code);
+    for (const [year, share] of shares)
+      assert.ok(year >= 2021 && share > 0 && share < 50, code);
   }
 });

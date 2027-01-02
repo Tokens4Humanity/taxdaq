@@ -22,6 +22,13 @@ International Corruption Perceptions Index 2025, US Treasury
 Fiscal Data Daily Treasury Statement. GDP estimates use IMF World Economic
 Outlook, IMF Quarterly National Economic Accounts, IBGE SIDRA table 1846,
 and the national and World Bank sources linked in src/supplements.js.
+Partial spending breakdowns use general government health expenditure (World Health
+Organization) and education expenditure (UNESCO Institute for Statistics), both via
+World Bank World Development Indicators under CC BY 4.0, and military expenditure
+from the Stockholm International Peace Research Institute (SIPRI) Military
+Expenditure Database, under SIPRI’s terms
+(https://www.sipri.org/about/terms-and-conditions). TAXDAQ stores only the latest
+derived share per country. See research/spending-partial.md.
 PISA 2025 mathematics scores come from the OECD via Our World in Data. Program
 review data come from Brazil’s CMAP and the US Government Accountability Office.
 Vote records come from the Clerk of the US House of Representatives and the

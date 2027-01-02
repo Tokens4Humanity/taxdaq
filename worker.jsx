@@ -26,7 +26,7 @@ import debtData from "./data/debt.json";
 import { debtNews } from "./src/debt-news.js";
 import spending from "./data/spending.json";
 import nineToFive from "./data/nine-to-five.json";
-import { fetchSpending } from "./src/spending-feed.js";
+import { fetchSpending, fillPartial } from "./src/spending-feed.js";
 import clocks from "./data/clocks.json";
 import daily from "./data/daily.json";
 import gdp from "./data/gdp.json";
@@ -86,6 +86,11 @@ async function read(env) {
     )
       row.taxGDP = seed.taxGDP;
   }
+  data.spending = fillPartial(
+    data.spending,
+    spending,
+    new Date().getUTCFullYear(),
+  );
   cached = { ...data, updated };
   until = Date.now() + 60000;
   return cached;
